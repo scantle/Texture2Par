@@ -147,6 +147,7 @@
 				</File>
 				<File RelativePath=".\src\LibKrigingInterpolator.f90"/>
 				<File RelativePath=".\src\variogram.f90"/>
+				<File RelativePath=".\src\VariogramChecks.f90"/>
 			</Filter>
 			<Filter Name="Objects">
 				<File RelativePath=".\src\Categories.f90"/>

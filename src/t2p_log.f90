@@ -248,25 +248,4 @@ end subroutine write_colmap
 
 !-------------------------------------------------------------------------------------------------!
 
-  subroutine write_warnings(log)
-    use m_error_handler, only: warnings
-    use m_vstringlist, only: vstrlist_length, vstrlist_index
-    use m_vstring
-    implicit none
-    type(t_file_writer),pointer  :: log
-    integer           :: i
-
-    if (vstrlist_length(warnings) < 1) return   ! Early return if no warnings
-
-    call log%write_line('--- INPUT WARNINGS ---', blank_start=1)
-    do i=1, vstrlist_length(warnings)
-      call log%write_line(vstrlist_index(warnings,i))
-    end do
-    call log%write_line('') ! blank
-
-  end subroutine write_warnings
-
-!-------------------------------------------------------------------------------------------------!
-
-
 end module m_log

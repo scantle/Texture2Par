@@ -1,7 +1,7 @@
 module m_flow_model
   use m_file_io
   use m_grid, only: t_grid, create_grid_object
-  use m_error_handler, only: error_handler
+  use m_error_handler, only: error_handler, write_warnings
   use m_categories, only: t_category
   use m_options, only: t_options
   use m_cellblocks
@@ -1161,6 +1161,7 @@ module m_flow_model
         if (this%nodenelem(node) > max_node_elem_members) then
           write(*,*) 'ERROR - max_node_elem_members exceeded!'
           write(*,'(a,i7,a,i3)') 'node ', node, 'is in >', max_node_elem_members
+          call write_warnings()
           stop
         end if
         ! Otherwise, add to the array
@@ -1955,6 +1956,7 @@ module m_flow_model
       ! Todo replace with actual log writing function
       write(*,'(a)') trim(iomsg)
       write(log_unit,'(3a)') 'IO Error - ', trim(iomsg)
+      call write_warnings()
       error stop
     end if
 

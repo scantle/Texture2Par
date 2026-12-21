@@ -169,6 +169,11 @@ contains
     if (any(variables%nmax < 1)) &
       call error_handler(4, opt_msg='libkriging OK requires NNEAR to be at least one for every variable')
 
+    do d = 1, nvar
+      call this%check_variogram_range(vgm_index(d,d), variables(d)%coordinates, request%target_coordinates, &
+                                      variables(d)%nmax, variables(d)%max_distance, opt)
+    end do
+
     request%zone_id = zone
     request%search%n_nearest_primary = variables(1)%nmax
     request%search%max_primary_distance = variables(1)%max_distance
@@ -249,6 +254,8 @@ contains
 
     nmax = min(this%nnear(request%class_id), size(value_matrix,1))
     if (nmax < 1) call error_handler(4, opt_msg='libkriging OK requires NNEAR to be at least one')
+    call this%check_variogram_range(vgm_idx, request%observation_coordinates, &
+                                    request%target_coordinates, nmax, opt%MAX_PRIMARY_DIST, opt)
     request%zone_id = zone
     request%search%n_nearest_primary = nmax
     request%search%max_primary_distance = opt%MAX_PRIMARY_DIST

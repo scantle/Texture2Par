@@ -18,6 +18,7 @@ tests/
   test_04_butte_model.py    # larger Butte ordinary-kriging reference tests
   test_05_butte_model_ck.py # larger Butte cokriging and 3D CK reference tests
   test_07_model_templates.py # template-driven MODFLOW and IWFM model outputs
+  test_08_variogram_warnings.py # variogram validity warnings and where they are logged
 pytest.ini               # pytest configuration
 requirements-test.txt    # Python test dependencies
 ```
@@ -124,6 +125,15 @@ one record per invocation.
 Checks that missing MODFLOW LPF and IWFM groundwater/subsidence output targets
 are created from their templates, missing templates fail with clear diagnostics,
 and output-suppressed runs do not require model templates.
+
+### `test_08_variogram_warnings.py`
+
+| Class | What it checks |
+|---|---|
+| `TestDirectVariograms` | Hol in 2D; Cir in 3D; Gau without a nugget; Lin/Pow ranges shorter than the spacing of points used together |
+| `TestCokriging` | cross sill and nugget limits; matching type, ranges, and angles; nested structures; three-variable sets |
+| `TestHSUVariograms` | HSU variograms are checked with the global ones they are used with |
+| `TestWarningSections` | INPUT and RUN sections; warnings still written when T2P stops on an error |
 
 ### `test_03_interpolation.py`
 

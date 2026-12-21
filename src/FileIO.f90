@@ -61,6 +61,9 @@ module m_file_io
   character(500)              :: basename   ! basename of main input file (for log/output files)
   INTEGER, PARAMETER          :: dp = SELECTED_REAL_KIND(15,307)  ! 64-bit real
   integer, parameter          :: log_width=38
+  ! Run before an IO error stops the program. Set to write_warnings in t2p%initialize (this
+  ! module can't use m_error_handler, which depends on it)
+  procedure(io_initialize), pointer :: before_error_stop => null()
 
   contains
 
@@ -187,6 +190,7 @@ module m_file_io
       call item2char(strings, i, temp)
       write(*,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to an integer value'
       write(log_unit,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to an integer value'
+      if (associated(before_error_stop)) call before_error_stop()
       error stop
     end if
   end function item2int
@@ -205,6 +209,7 @@ module m_file_io
       call item2char(strings, i, temp)
       write(*,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to a numeric value'
       write(log_unit,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to a numeric value'
+      if (associated(before_error_stop)) call before_error_stop()
       error stop
     end if
   end function item2real
@@ -223,6 +228,7 @@ module m_file_io
       call item2char(strings, i, temp)
       write(*,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to a numeric value'
       write(log_unit,'(3a)') 'Conversion Error - Could not convert '//trim(temp)//' to a numeric value'
+      if (associated(before_error_stop)) call before_error_stop()
       error stop
     end if
   end function item2dp
@@ -349,6 +355,7 @@ module m_file_io
       write(*,'(a)') trim(iomsg)
       write(log_unit,'(3a)') 'IO Error - ', trim(iomsg)
       close(this%unit)
+      if (associated(before_error_stop)) call before_error_stop()
       error stop
     end if
 
@@ -646,6 +653,7 @@ end subroutine
       ! Make sure there's enough there...
       if (vstrlist_length(slist) < 2) then
         ! ERROR
+        if (associated(before_error_stop)) call before_error_stop()
         stop
       end if
       !! Get block name

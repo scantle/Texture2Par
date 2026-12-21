@@ -98,6 +98,7 @@ module m_T2P
     procedure,public   :: setup_categories   ! AKA HSUs & PPZones
     procedure,public   :: setup_subsidence
     procedure,public   :: check_major_inputs
+    procedure,private  :: check_variograms
     procedure,private  :: ppzones_match
     procedure,private  :: nvario_estimator
     procedure,private  :: no_covariates
@@ -142,6 +143,8 @@ module m_T2P
 
   subroutine initialize(this)
     use m_vstringlist, only: vstrlist_new, vstrlist_length
+    use m_error_handler, only: write_warnings
+    use m_file_io, only: before_error_stop
     implicit none
     class(t_T2P), intent(inout)      :: this
 
@@ -190,6 +193,7 @@ module m_T2P
 
     ! Setup warnings
     call vstrlist_new (warnings)  ! belongs to m_error_handler
+    before_error_stop => write_warnings
 
     ! Open the overwrite unit
 #ifdef __INTEL_COMPILER
@@ -808,7 +812,91 @@ module m_T2P
 
     if (this%opt%SUBSIDENCE_ON) call check_subsidence_inputs(this%opt)
 
+    call this%check_variograms()
+
   end subroutine check_major_inputs
+
+!-------------------------------------------------------------------------------------------------!
+
+  subroutine check_variograms(this)
+    ! Warn about variograms that are invalid, or that don't work together in cokriging.
+    ! Run in check_major_inputs: needs the covariates, variograms, and HSU categories
+    use m_variogram_checks, only: check_direct_variogram, check_cokriging_variograms
+    use m_file_io, only: item2char
+    implicit none
+    class(t_T2P), intent(inout)   :: this
+    integer                       :: i, j, icat, zone, nvar
+    integer,allocatable           :: class_idx(:), vgm_index(:,:), global_index(:,:)
+    character(32),allocatable     :: names(:)
+    character(32)                 :: zone_name
+    character(48)                 :: suffix
+
+    ! Texture/parameter data, as solved: one primary and its secondaries, by HSU
+    if (.not. this%opt%READ_GRID) then
+      select type(p => this%interp_data)
+        class is(t_kriging_base)
+          do i=1, this%nprimary
+            class_idx = this%get_connection_list(i)
+            nvar = size(class_idx)
+            if (allocated(names)) deallocate(names)
+            allocate(names(nvar))
+            do j=1, nvar
+              if (j==1 .and. this%opt%INTERP_ORDER=="AFTER") then
+                call item2char(this%parnames, i, names(j))
+              else
+                call item2char(this%class_names, class_idx(j), names(j))
+              end if
+            end do
+
+            global_index = p%global_vario_idx(0, class_idx, class_idx)
+            do icat=1, size(p%cat2zone)
+              zone = p%cat2zone(icat)
+              vgm_index = p%global_vario_idx(zone, class_idx, class_idx)
+              if (any(vgm_index < 1) .or. any(vgm_index > p%nvario)) cycle  ! Caught by the interpolator
+              if (any(p%nstruct(reshape(vgm_index, [nvar*nvar])) < 1)) cycle
+
+              suffix = ''
+              if (zone > 0) then
+                call item2char(p%zones, zone, zone_name, toupper=.true.)
+                suffix = ' (HSU '//trim(zone_name)//')'
+              end if
+
+              do j=1, nvar
+                if (vgm_index(j,j) == global_index(j,j)) then
+                  call p%name_variogram(vgm_index(j,j), trim(names(j)))
+                else
+                  call p%name_variogram(vgm_index(j,j), trim(names(j))//trim(suffix))
+                end if
+                call check_direct_variogram(p%variograms(1:p%nstruct(vgm_index(j,j)), vgm_index(j,j)), &
+                                            trim(p%vario_names(vgm_index(j,j))))
+              end do
+
+              if (all(vgm_index == global_index)) suffix = ''
+              call check_cokriging_variograms(p%variograms, p%nstruct, vgm_index, names, trim(suffix))
+            end do
+          end do
+      end select
+    end if
+
+    ! Pilot points
+    if (.not. this%opt%ONLY_TEXTURE) then
+      select type(p => this%interp_pp)
+        class is(t_kriging_base)
+          call p%name_variogram(1, 'PilotPoints')
+          call check_direct_variogram(p%variograms(1:p%nstruct(1), 1), 'PilotPoints')
+      end select
+    end if
+
+    ! Interbeds
+    if (this%opt%SUBSIDENCE_ON) then
+      select type(p => interp_ib)
+        class is(t_kriging_base)
+          call p%name_variogram(1, 'in SUBSIDENCE block')
+          call check_direct_variogram(p%variograms(1:p%nstruct(1), 1), 'in SUBSIDENCE block')
+      end select
+    end if
+
+  end subroutine check_variograms
 
 !-------------------------------------------------------------------------------------------------!
 

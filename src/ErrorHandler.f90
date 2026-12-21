@@ -4,8 +4,9 @@ module m_error_handler
   implicit none
 !-------------------------------------------------------------------------------------------------!
   ! Module variables
-  type(t_vstringlist)              :: warnings
-  
+  type(t_vstringlist)              :: warnings                 ! Not yet written to the log
+  character(5)                     :: warning_phase = 'INPUT'  ! INPUT, then RUN once input warnings are written
+
 !-------------------------------------------------------------------------------------------------!
 
   contains
@@ -13,7 +14,8 @@ module m_error_handler
 !-------------------------------------------------------------------------------------------------!
   subroutine early_exit()
     implicit none
-    
+
+    call write_warnings()  ! They may help explain the error
     write(*,'(2x,a)') 'Texture2Par Early Termination.'
     call log%write_line('Texture2Par Early Termination')
     call log%close_file()
@@ -92,6 +94,40 @@ module m_error_handler
     call vstrlist_append(warnings, warning)
   
   end subroutine warning_handler
+
+!-------------------------------------------------------------------------------------------------!
+
+  subroutine write_warnings()
+    ! Writes the warnings collected so far to the log, then empties the list. The first call
+    ! (after input is read) writes INPUT WARNINGS, later calls write RUN WARNINGS.
+    use m_vstring, only: t_vstring, vstring_length, vstring_cast
+    use m_vstringlist, only: vstrlist_exists, vstrlist_length, vstrlist_index, vstrlist_new, vstrlist_free
+    implicit none
+    type(t_vstring)                  :: warning
+    character(:), allocatable        :: line
+    integer                          :: i
+
+    if (.not. vstrlist_exists(warnings)) return
+
+    if (vstrlist_length(warnings) > 0) then
+      call log%write_line('--- '//trim(warning_phase)//' WARNINGS ---', blank_start=1)
+      do i=1, vstrlist_length(warnings)
+        warning = vstrlist_index(warnings, i)
+        allocate(character(vstring_length(warning)) :: line)
+        call vstring_cast(warning, line)
+        call log%write_line(line)
+        deallocate(line)
+      end do
+      call log%write_line('') ! blank
+
+      ! Start over
+      call vstrlist_free(warnings)
+      call vstrlist_new(warnings)
+    end if
+
+    warning_phase = 'RUN'
+
+  end subroutine write_warnings
 
 !-------------------------------------------------------------------------------------------------!
 

@@ -4,8 +4,8 @@ program Texture2Par
   use m_T2P, only: t_t2p
   use m_file_io, only: io_initialize, get_command_args
   use m_read_main_input, only: read_main_input
-  use m_log, only: log_init, write_warnings, write_elapsed_time, write_input_summary
-  use m_error_handler, only: normal_exit
+  use m_log, only: log_init, write_elapsed_time, write_input_summary
+  use m_error_handler, only: normal_exit, write_warnings
   use m_read_datasets, only: read_datasets
   implicit none
 
@@ -51,13 +51,16 @@ program Texture2Par
   call write_elapsed_time(log)
   ! Write input summary, write warnings
   call write_input_summary(log, t2p)
-  call write_warnings(log)
+  call write_warnings()
 
   ! Main
   call t2p%predict()
 
   ! Output
   call t2p%write_output()
+
+  ! Write warnings raised since input was read
+  call write_warnings()
 
   ! Exit
   call write_elapsed_time(log)

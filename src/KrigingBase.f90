@@ -16,8 +16,12 @@ module m_kriging_base
     integer,allocatable       :: cat2zone(:)
     type(t_vgm),pointer       :: variograms(:,:)
     integer,allocatable       :: global_vario_idx(:,:,:)
+    character(80),allocatable :: vario_names(:)             ! For warnings, set for direct variograms only
+    logical,allocatable       :: warned_short_range(:)
   contains
     procedure :: add_zonal_variogram
+    procedure :: name_variogram
+    procedure :: check_variogram_range
     procedure :: init_zones
     procedure :: write_summary => write_summary_kriging_base
     procedure :: finalize => finalize_kriging_base
@@ -91,6 +95,50 @@ contains
       end if
     end do
   end subroutine init_zones
+
+!-------------------------------------------------------------------------------------------------!
+
+  subroutine name_variogram(this, vgm_idx, name)
+    ! Set the name used for a direct variogram in warnings
+    class(t_kriging_base), intent(inout) :: this
+    integer, intent(in)                  :: vgm_idx
+    character(*), intent(in)             :: name
+
+    if (.not. allocated(this%vario_names)) then
+      allocate(this%vario_names(this%nvario), this%warned_short_range(this%nvario))
+      this%vario_names = ''
+      this%warned_short_range = .false.
+    end if
+    if (len_trim(this%vario_names(vgm_idx)) == 0) this%vario_names(vgm_idx) = name
+  end subroutine name_variogram
+
+!-------------------------------------------------------------------------------------------------!
+
+  subroutine check_variogram_range(this, vgm_idx, coordinates, targets, nnear, max_distance, opt)
+    ! Run during interpolation, when the data locations are known. Warns once per variogram.
+    use m_error_handler, only: warning_handler
+    use m_variogram_checks, only: needs_range_check, range_is_short
+    class(t_kriging_base), intent(inout) :: this
+    integer, intent(in)                  :: vgm_idx, nnear
+    real, intent(in)                     :: coordinates(:,:), targets(:,:), max_distance
+    type(t_options), intent(in)          :: opt
+
+    if (.not. allocated(this%vario_names)) return
+    if (this%warned_short_range(vgm_idx)) return
+
+    associate(vgm => this%variograms(1:this%nstruct(vgm_idx), vgm_idx))
+      if (.not. needs_range_check(vgm)) return
+      if (.not. range_is_short(vgm, coordinates, targets, nnear, max_distance, &
+                                opt%ANISOTROPIC_SEARCH)) return
+    end associate
+
+    this%warned_short_range(vgm_idx) = .true.
+    call warning_handler("Variogram "//trim(this%vario_names(vgm_idx))//": its Lin or Pow range is shorter "// &
+                         "than the distance between points used together, which is only valid in 1D. "// &
+                         "Kriging weights and variances may be unreliable. Use a longer range or another type.")
+  end subroutine check_variogram_range
+
+!-------------------------------------------------------------------------------------------------!
 
   subroutine write_summary_kriging_base(this)
     class(t_kriging_base), intent(inout) :: this

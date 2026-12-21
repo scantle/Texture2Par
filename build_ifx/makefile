@@ -179,6 +179,7 @@ t2p2 := \
     ErrorHandler.f90 \
     Options.f90 \
     variogram.f90 \
+    VariogramChecks.f90 \
     LibKrigingAdapter.f90 \
     weights.f90 \
     data_transformer.f90 \
@@ -338,6 +339,7 @@ $(OBJDIR)/FileIO.obj: $(OBJDIR)/Str_Module.obj $(FLIB_DEP) $(OBJDIR)/Lists.obj
 $(OBJDIR)/global.obj: $(OBJDIR)/FileIO.obj
 $(OBJDIR)/ErrorHandler.obj: $(OBJDIR)/global.obj $(FLIB_DEP)
 $(OBJDIR)/variogram.obj: $(OBJDIR)/global.obj $(OBJDIR)/FileIO.obj $(FLIB_DEP) $(OBJDIR)/ErrorHandler.obj
+$(OBJDIR)/VariogramChecks.obj: $(OBJDIR)/variogram.obj $(OBJDIR)/ErrorHandler.obj $(FLIB_DEP) $(KRIG_LIB)
 $(OBJDIR)/data_transformer.obj: $(FLIB_DEP) $(OBJDIR)/ErrorHandler.obj
 $(OBJDIR)/Sparse_Symmetric.obj: $(OBJDIR)/ErrorHandler.obj
 $(OBJDIR)/Categories.obj: $(FLIB_DEP) $(OBJDIR)/FileIO.obj $(OBJDIR)/ErrorHandler.obj
@@ -351,11 +353,11 @@ $(OBJDIR)/LibKrigingAdapter.obj: $(OBJDIR)/InterpolationTypes.obj $(OBJDIR)/vari
 $(OBJDIR)/Options.obj: $(OBJDIR)/global.obj $(OBJDIR)/FileIO.obj $(FLIB_DEP) $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Tools.obj
 $(OBJDIR)/write_fmodel.obj: $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/FileIO.obj $(OBJDIR)/DataSets.obj $(MFUSG_LIB)
 $(OBJDIR)/Interpolators.obj: $(OBJDIR)/global.obj $(OBJDIR)/weights.obj $(OBJDIR)/Grid.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Options.obj $(OBJDIR)/InterpolationTypes.obj $(OBJDIR)/variogram.obj $(OBJDIR)/Categories.obj
-$(OBJDIR)/KrigingBase.obj: $(OBJDIR)/global.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/variogram.obj $(OBJDIR)/Options.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/FileIO.obj $(FLIB_DEP)
+$(OBJDIR)/KrigingBase.obj: $(OBJDIR)/global.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/variogram.obj $(OBJDIR)/VariogramChecks.obj $(OBJDIR)/Options.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/FileIO.obj $(FLIB_DEP)
 $(OBJDIR)/LibKrigingInterpolator.obj: $(OBJDIR)/KrigingBase.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/Grid.obj $(OBJDIR)/Options.obj $(OBJDIR)/InterpolationTypes.obj $(OBJDIR)/InterpolationPackers.obj $(OBJDIR)/LibKrigingAdapter.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/global.obj
 $(OBJDIR)/FlowModel.obj: $(OBJDIR)/FileIO.obj $(OBJDIR)/Grid.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Categories.obj $(OBJDIR)/Options.obj $(OBJDIR)/cellblocks.obj $(OBJDIR)/global.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/fpath.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/write_fmodel.obj $(MFUSG_LIB)
 $(OBJDIR)/subsidence_funcs.obj: $(OBJDIR)/global.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/variogram.obj $(OBJDIR)/Options.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Grid.obj
-$(OBJDIR)/T2P.obj: $(OBJDIR)/global.obj $(FLIB_DEP) $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Options.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/FlowModel.obj $(OBJDIR)/PilotPoints.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/KrigingBase.obj $(OBJDIR)/LibKrigingInterpolator.obj $(OBJDIR)/Categories.obj $(OBJDIR)/variogram.obj $(OBJDIR)/Grid.obj $(OBJDIR)/subsidence_funcs.obj $(OBJDIR)/ColMap.obj
+$(OBJDIR)/T2P.obj: $(OBJDIR)/global.obj $(FLIB_DEP) $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Options.obj $(OBJDIR)/DataSets.obj $(OBJDIR)/FlowModel.obj $(OBJDIR)/PilotPoints.obj $(OBJDIR)/Interpolators.obj $(OBJDIR)/KrigingBase.obj $(OBJDIR)/LibKrigingInterpolator.obj $(OBJDIR)/Categories.obj $(OBJDIR)/variogram.obj $(OBJDIR)/VariogramChecks.obj $(OBJDIR)/Grid.obj $(OBJDIR)/subsidence_funcs.obj $(OBJDIR)/ColMap.obj
 $(OBJDIR)/t2p_log.obj: $(OBJDIR)/FileIO.obj $(OBJDIR)/version.obj $(OBJDIR)/time.obj $(OBJDIR)/T2P.obj $(OBJDIR)/ColMap.obj $(OBJDIR)/ErrorHandler.obj $(FLIB_DEP)
 $(OBJDIR)/Read_Datasets.obj: $(OBJDIR)/global.obj $(OBJDIR)/T2P.obj $(OBJDIR)/Str_Module.obj $(FLIB_DEP) $(OBJDIR)/FileIO.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/Grid.obj $(OBJDIR)/data_transformer.obj $(OBJDIR)/subsidence_funcs.obj $(OBJDIR)/t2p_log.obj $(OBJDIR)/ColMap.obj
 $(OBJDIR)/Read_Main_Input.obj: $(OBJDIR)/T2P.obj $(FLIB_DEP) $(OBJDIR)/FileIO.obj $(OBJDIR)/ErrorHandler.obj $(OBJDIR)/FlowModel.obj $(OBJDIR)/ColMap.obj $(OBJDIR)/variogram.obj $(OBJDIR)/KrigingBase.obj $(OBJDIR)/Tools.obj $(OBJDIR)/PilotPoints.obj $(OBJDIR)/global.obj $(OBJDIR)/subsidence_funcs.obj
