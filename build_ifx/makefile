@@ -31,6 +31,7 @@ ifeq ($(OS),Windows_NT)
   IFX_EXE = /exe:$@
   IFX_LINK = /nologo /libs:static /Qm64
   IFX_OPENMP = /Qopenmp
+  IFX_HEAP_ARRAYS = /heap-arrays:0
   INC = /I
   ARFLAGS = /nologo /machine:x64 /out:$@
   RCFLAGS = /nologo /I$(SRCDIR)
@@ -84,7 +85,8 @@ T2P_MODFLAGS := $(subst $(MODDIR),$(T2PMODDIR),$(IFX_MOD)) $(INC)$(FLIBMODDIR) $
 
 FLIB_FFLAGS := $(FLIB_COMMON) $(FLIB_MODFLAGS) $(INC)$(FLIBDIR) $(LIB_OPTFLAGS)
 MFUSG_FFLAGS := $(MFUSG_COMMON) $(MFUSG_MODFLAGS) $(LIB_OPTFLAGS)
-KRIG_FFLAGS := $(FLIB_COMMON) $(KRIG_MODFLAGS) $(INC)$(KRIGDIR) $(LIB_OPTFLAGS) $(IFX_REAL8) $(IFX_OPENMP) /DKRIGEKIT_HCACHE_SLOTS=256
+# Match the Windows IFX heap setting in KrigeKit's build_lib.py.
+KRIG_FFLAGS := $(FLIB_COMMON) $(KRIG_MODFLAGS) $(INC)$(KRIGDIR) $(LIB_OPTFLAGS) $(IFX_REAL8) $(IFX_OPENMP) $(IFX_HEAP_ARRAYS) /DKRIGEKIT_HCACHE_SLOTS=256
 T2P_FFLAGS := $(T2P_COMMON) $(T2P_MODFLAGS) $(INC)$(FLIBDIR) $(T2P_OPTFLAGS) $(IFX_REAL8)
 LDFLAGS := $(IFX_LINK) $(IFX_OPENMP) $(LINKDEBUG)
 
@@ -256,13 +258,13 @@ $(OBJDIR)/m_vstring.obj: m_vstring.f90 | dirs
 $(OBJDIR)/m_vstringlist.obj: m_vstringlist.F90 $(OBJDIR)/m_vstring.obj | dirs
 	$(FC) $(FLIB_FFLAGS) $(IFX_OBJ) -c $<
 
-$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.f90 | dirs
+$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.f90 makefile | dirs
 	$(FC) $(KRIG_FFLAGS) $(IFX_OBJ) -c $<
 
-$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.F90 | dirs
+$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.F90 makefile | dirs
 	$(FC) $(KRIG_FFLAGS) $(IFX_OBJ) -c $<
 
-$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.f | dirs
+$(KRIGOBJDIR)/%.obj: $(KRIGDIR)/%.f makefile | dirs
 	$(FC) $(KRIG_FFLAGS) $(IFX_FIXED) $(IFX_OBJ) -c $<
 
 $(OBJDIR)/%.obj: %.f90 | dirs

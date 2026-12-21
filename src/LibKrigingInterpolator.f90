@@ -79,10 +79,9 @@ contains
     type(t_interp_result), intent(inout)          :: result
     type(t_libkriging_variable), allocatable      :: variables(:)
     type(t_interp_result)                         :: solve_result
-    integer, allocatable                          :: indices(:), vgm_index(:,:)
-    logical, allocatable                          :: variable_mask(:)
-    integer                                       :: d, i, nvar, unbias, zone, vgm_idx
-    logical                                       :: shift_secondary_mean, local_mean_correction
+    integer, allocatable                          :: vgm_index(:,:)
+    integer                                       :: d, i, j, nobs, nvar, unbias, zone, vgm_idx
+    logical                                       :: has_variance, shift_secondary_mean, local_mean_correction
 
     if (.not. allocated(request%variable_class_id) .or. &
         .not. allocated(request%variable_mean) .or. &
@@ -116,25 +115,35 @@ contains
     end select
 
     allocate(variables(nvar), vgm_index(nvar,nvar))
-    allocate(variable_mask(size(values,1)))
+    has_variance = allocated(request%observation_variance)
     do d = 1, nvar
-      variable_mask = request%observation_variable_id == d
-      indices = pack([(i,i=1,size(values,1))], variable_mask)
-      if (size(indices) == 0) &
+      ! Count and copy directly to avoid observation-sized stack temporaries.
+      nobs = 0
+      do i = 1, size(values,1)
+        if (request%observation_variable_id(i) == d) nobs = nobs + 1
+      end do
+      if (nobs == 0) &
         call error_handler(4, opt_msg='libkriging model request contains an empty variable')
-      variables(d)%coordinates = request%observation_coordinates(:,indices)
-      variables(d)%values = values(indices,1)
-      allocate(variables(d)%variance(size(indices)))
-      if (allocated(request%observation_variance)) then
-        variables(d)%variance = request%observation_variance(indices)
-      else
-        variables(d)%variance = 0.0
-      end if
+
+      allocate(variables(d)%coordinates(size(request%observation_coordinates,1),nobs), &
+               variables(d)%values(nobs), variables(d)%variance(nobs))
+      j = 0
+      do i = 1, size(values,1)
+        if (request%observation_variable_id(i) /= d) cycle
+        j = j + 1
+        variables(d)%coordinates(:,j) = request%observation_coordinates(:,i)
+        variables(d)%values(j) = values(i,1)
+        if (has_variance) then
+          variables(d)%variance(j) = request%observation_variance(i)
+        else
+          variables(d)%variance(j) = 0.0
+        end if
+      end do
       if (d > 1 .and. shift_secondary_mean) variables(d)%values = variables(d)%values + &
         request%variable_mean(1) - request%variable_mean(d)
       if (this%kriging_mode == KRIGING_MODE_SIMPLE) &
         variables(d)%sk_mean = request%variable_mean(d)
-      variables(d)%nmax = min(this%nnear(request%variable_class_id(d)), size(indices))
+      variables(d)%nmax = min(this%nnear(request%variable_class_id(d)), nobs)
     end do
 
     zone = 0
