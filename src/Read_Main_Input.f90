@@ -20,7 +20,7 @@ module m_read_main_input
     character(100)              :: id
 
     call t2p%write_status("Reading Input Files")
-    reader => open_file_reader(file)
+    reader => open_file_reader(file, strip_hash_comments=.true.)
 
     eof_check = 0
     do

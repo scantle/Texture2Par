@@ -293,6 +293,66 @@ class TestOptionsBlock:
         # option itself must be parsed without an "unknown option" error.
         assert "unknown option" not in r.combined.lower(), r.combined
 
+    @pytest.mark.parametrize(("option", "external", "expected"), [
+        ("10# meters", False, [10.0, 10.0]),
+        ("1e7 10 # AEM only", True, [1e7, 10.0]),
+        ("10 typo 20 # malformed", False, None),
+    ])
+    def test_inline_hash_comments(self, run_t2p, minimal_dataset, minimal_grd,
+                                  option, external, expected):
+        options = (
+            "BEGIN OPTIONS # EXTERNAL_FILE missing.ext\n"
+            "\t# Comment preceded by a tab\n"
+            "  ONLY_TEXTURE\n"
+            "  INFER_LAST_CLASS\n"
+            "  INTERP_DIM 3\n"
+            f"  MAX_LOG_LENGTH {option}\n"
+            "END OPTIONS # done\n"
+        )
+        main_options = "EXTERNAL_FILE options.ext # include options\n" if external else options
+        t2p = main_options + """\
+BEGIN CLASSES
+  Coarse # neither END nor EXTERNAL_FILE missing.ext is a directive here
+  Fine # END
+END CLASSES
+BEGIN COVARIATES
+  Coarse AEM
+END COVARIATES
+BEGIN DATASET
+  FILE dataset.csv
+END DATASET
+BEGIN DATASET
+  FILE aem.csv
+END DATASET
+BEGIN FLOW_MODEL
+  TYPE GRID
+  GRID_FILE grid.grd
+END FLOW_MODEL
+BEGIN VARIOGRAMS
+  CLASS Coarse
+    1 Sph 0.05 0.20 15000 15000 100 0 0 0 16
+  CLASS AEM
+    1 Sph 0.05 0.20 15000 15000 100 0 0 0 16
+  CLASS Coarse:AEM
+    1 Sph 0.0 0.05 15000 15000 100 0 0 0
+END VARIOGRAMS
+"""
+        files = {
+            "dataset.csv": minimal_dataset.replace("Location,", "Location#label,", 1),
+            "aem.csv": minimal_dataset.replace("Coarse,Fine", "AEM,Unused", 1),
+            "grid.grd": minimal_grd,
+        }
+        if external:
+            files["options.ext"] = options
+        r = run_t2p(t2p, extra_files=files)
+        if expected is None:
+            assert r.returncode != 0
+            assert "Could not convert typo to a numeric value" in r.combined
+        else:
+            assert r.returncode == 0, r.combined
+            line = next(line for line in r.log.splitlines() if "Max Log Interval Length:" in line)
+            assert list(map(float, line.split(":", 1)[1].split())) == expected
+
     def test_no_data_value_custom(self, run_t2p, minimal_dataset, minimal_grd):
         r = run_t2p(_simple_t2p(options_extra="NO_DATA_VALUE -9999"),
                     extra_files={"dataset.csv": minimal_dataset,

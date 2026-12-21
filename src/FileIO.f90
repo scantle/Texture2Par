@@ -4,6 +4,7 @@ module m_file_io
   use m_vstringlist
   use list_module, only: stack, list_node
   implicit none
+  private :: remove_hash_comment
 
 !-------------------------------------------------------------------------------------------------!
   type t_file_handler  ! Abstract Base Class
@@ -22,6 +23,7 @@ module m_file_io
   type, extends(t_file_handler) :: t_file_reader
 
     type(stack)              :: backstack
+    logical, private        :: strip_hash_comments = .false.
 
     contains
       procedure,private      :: jump_to_external
@@ -118,19 +120,20 @@ module m_file_io
 
 !-------------------------------------------------------------------------------------------------!
 
-  function open_file_reader(file, binary) result(f)
+  function open_file_reader(file, binary, strip_hash_comments) result(f)
     implicit none
 
     type(t_file_reader),pointer   :: f
     character(*), intent(in)      :: file
     character(256)                :: iomsg
-    logical, intent(in), optional :: binary
+    logical, intent(in), optional :: binary, strip_hash_comments
 
     allocate(f)
     f%unit = get_next_iunit()
     f%file = trim(file)
     f%binary = .false.
     if (present(binary)) f%binary = binary
+    if (present(strip_hash_comments)) f%strip_hash_comments = strip_hash_comments
 
     if (f%binary) then
       open(f%unit, file=f%file, action='READ', status='OLD', form='UNFORMATTED', iostat=f%ioerr, iomsg=iomsg)
@@ -427,6 +430,17 @@ module m_file_io
 ! READER TYPE-BOUND PROCEDURES
 !-------------------------------------------------------------------------------------------------!
 
+  pure subroutine remove_hash_comment(record)
+    character(*), intent(inout) :: record
+    integer                     :: hash
+
+    hash = index(record, '#')
+    if (hash == 0) return
+    record(hash:) = ' '
+    ! Treat a comment preceded only by spaces or tabs as an empty record.
+    if (verify(record(:hash-1), ' '//achar(9)) == 0) record = ' '
+  end subroutine remove_hash_comment
+
   subroutine read_to_next_line(this, eof, skipped)
     implicit none
     class(t_file_reader)              :: this
@@ -447,6 +461,7 @@ module m_file_io
     do while (eof == 0)
       read(this%unit, "(A)", iostat=ierr) tmp_line
       line = adjustl(tmp_line)
+      if (this%strip_hash_comments) call remove_hash_comment(line)
       ! Handle EOF
       if (IS_IOSTAT_END(ierr)) then
         call this%handle_eof(eof)
@@ -583,6 +598,7 @@ end subroutine
 
       ! Read string
       call read_line(this%unit, ierr, line)
+      if (this%strip_hash_comments) call remove_hash_comment(line)
       call TABREM(trim(adjustl(line)))
       line = replace_line(line)
       call vstring_new(line_string, trim(adjustl(line)))
@@ -694,6 +710,7 @@ end subroutine
       block_len = block_len + 1
       call this%read_to_next_line(eof, skipped=skipped)
       call read_line(this%unit, ierr, line)
+      if (this%strip_hash_comments) call remove_hash_comment(line)
       total_skipped = total_skipped + skipped + 1
       if (index(line, "END") > 0.or.eof < 0) status = 1
     end do
