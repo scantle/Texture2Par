@@ -23,6 +23,11 @@ module m_pilotpoints
   type(t_vstringlist)           :: aquifer_propnames             ! Names of properties
   type(t_vstringlist)           :: propnames                     ! All parameters
 
+  ! Power-mean exponents (KHp, KVp, STp) of exactly zero give (sum w*x**0)**(1/0) = 1**Inf = 1.0.
+  ! Exponents smaller in magnitude than this are moved to +/- this value, which approximates the
+  ! weighted geometric mean (the p->0 limit) to ~1e-8 relative error in double precision.
+  real, parameter               :: MIN_PMEAN_EXPONENT = 1.0e-8
+
 !-------------------------------------------------------------------------------------------------!
   type, extends(t_dataset) :: t_pilotpoints
     ! For reference: inherited from t_dataset
@@ -55,6 +60,26 @@ module m_pilotpoints
 
 !-------------------------------------------------------------------------------------------------!
 ! MODULE PROCEDURES
+!-------------------------------------------------------------------------------------------------!
+
+  elemental function sanitize_pmean_exponent(p) result(q)
+    ! Keep power-mean exponents away from zero (see MIN_PMEAN_EXPONENT). Preserves sign; an exact
+    ! zero becomes the positive minimum.
+    implicit none
+    real, intent(in) :: p
+    real             :: q
+
+    q = p
+    if (abs(p) < MIN_PMEAN_EXPONENT) then
+      if (p < 0.0) then
+        q = -MIN_PMEAN_EXPONENT
+      else
+        q = MIN_PMEAN_EXPONENT
+      end if
+    end if
+
+  end function sanitize_pmean_exponent
+
 !-------------------------------------------------------------------------------------------------!
   
   subroutine setup_pilotpoint_property_arrays()
@@ -250,7 +275,7 @@ module m_pilotpoints
         if (length < nglobal_props+1) call error_handler(1,"Missing 1 or more global parameter columns for pilot point " // trim(id))
         ! Set for ALL classes
         do i=1, nglobal_props
-          this%values(pp_index,global_props(i),:) = item2dp(strings, 1+i)
+          this%values(pp_index,global_props(i),:) = sanitize_pmean_exponent(item2dp(strings, 1+i))
         end do
         !this%values(pp_index,7, :) = item2dp(strings, 2)  ! KHp
         !this%values(pp_index,8, :) = item2dp(strings, 3)  ! KVp
@@ -259,7 +284,7 @@ module m_pilotpoints
         if (length < nglobal_props) call error_handler(1,"Missing 1 or more global aquitard parameter columns for pilot point " // trim(id))
         ! Set for ALL classes
         do i=1, nglobal_props-1  ! Not very dynamic...
-          this%values(pp_index,global_props(i),:) = item2dp(strings, 1+i)
+          this%values(pp_index,global_props(i),:) = sanitize_pmean_exponent(item2dp(strings, 1+i))
         end do
         !this%values(pp_index,7, :) = item2dp(strings, 2)  ! KHp
         !this%values(pp_index,8, :) = item2dp(strings, 3)  ! KVp

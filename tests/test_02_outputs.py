@@ -87,7 +87,7 @@ def _base_t2p(extra_options="", extra_blocks="") -> str:
         BEGIN PP_PARAMETERS
           TYPE Global
           # ID KHp  KVp  STp
-          1  0.5  -0.5  0.0
+          1  0.5  -0.5  1.0
 
           TYPE Aquifer
           # ID Class  Kmin  Kmax    Ss     Sy   Aniso  Kd
@@ -237,6 +237,33 @@ class TestNodeFiles:
         vals = _numeric_values(rows, numeric_cols[-1])
         for v in vals:
             assert 0.0 <= v <= 1.0, f"SY value {v} outside physical range [0, 1]"
+
+    def test_zero_storage_exponent_gives_geometric_mean(self, run_t2p):
+        """STp = 0 must act as the weighted geometric mean (the p -> 0 limit of the power
+        mean), not (sum w*x**0)**(1/0) = 1.0. Base input: Sy 0.15/0.05, Ss 1e-5/1e-4."""
+        base = _base_t2p()
+        t2p = base.replace("1  0.5  -0.5  1.0", "1  0.5  -0.5  0.0")
+        assert t2p != base, "base fixture's Global line changed; update this test"
+        r = run_t2p(t2p, extra_files=FILES)
+        assert r.returncode == 0, r.combined
+        coarse = _csv_rows(r.workdir / "test_COARSE.csv")
+        fine = _csv_rows(r.workdir / "test_FINE.csv")
+        checks = {"test_SY.csv": (0.15, 0.05), "test_SS.csv": (1e-5, 1e-4)}
+        for fname, (x_coarse, x_fine) in checks.items():
+            rows = _csv_rows(r.workdir / fname)
+            assert len(rows) == len(coarse) == len(fine)
+            compared = 0
+            for out, c_row, f_row in zip(rows, coarse, fine):
+                for layer in ("Layer1", "Layer2"):
+                    c, f = float(c_row[layer]), float(f_row[layer])
+                    if c < 0 or f < 0 or c + f == 0:
+                        continue
+                    c, f = c / (c + f), f / (c + f)
+                    expected = x_coarse ** c * x_fine ** f
+                    assert float(out[layer]) == pytest.approx(expected, rel=1e-3), (
+                        f"{fname} {layer} row {out['Row']} col {out['Column']}")
+                    compared += 1
+            assert compared, f"No cells compared in {fname}"
 
     def test_node_files_not_written_without_flag(self, run_t2p):
         """GRID flow model always enables WRITE_NODE_FILES internally; the flag is non-suppressible."""
@@ -395,7 +422,7 @@ SUB_PP_PARAMS = """\
     BEGIN PP_PARAMETERS
       TYPE Global
       # ID KHp  KVp  STp
-      1  0.5  -0.5  0.0
+      1  0.5  -0.5  1.0
 
       TYPE Aquifer
       # ID Class  Kmin  Kmax   KvI   Sske   Sskv    Sy   Aniso  Kd

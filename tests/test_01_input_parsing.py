@@ -48,7 +48,7 @@ def _simple_t2p(options_extra="", classes="Coarse\n  Fine",
         BEGIN PP_PARAMETERS
           TYPE Global
           # ID KHp KVp STp
-          1 0.5 -0.5 0.0
+          1 0.5 -0.5 1.0
 
           TYPE Aquifer
           # ID Class Kmin Kmax Ss Sy Aniso Kd
@@ -99,9 +99,9 @@ def _zoned_t2p() -> str:
 
         BEGIN PP_PARAMETERS
           TYPE Global
-          1 0.5 -0.5 0.0
-          2 0.5 -0.5 0.0
-          3 0.5 -0.5 0.0
+          1 0.5 -0.5 1.0
+          2 0.5 -0.5 1.0
+          3 0.5 -0.5 1.0
 
           TYPE Aquifer
           1 Coarse 0.1   100.0 1e-5 0.15 10.0 0.001
@@ -471,7 +471,7 @@ class TestDatasetBlock:
             END PP_LOCS
             BEGIN PP_PARAMETERS
               TYPE Global
-              1 0.5 -0.5 0.0
+              1 0.5 -0.5 1.0
               TYPE Aquifer
               1 Coarse 0.1 100.0 1e-5 0.15 10.0 0.001
               1 Fine   0.001 0.5 1e-4 0.05 5.0 0.001
@@ -747,7 +747,7 @@ class TestExternalFile:
             END PP_LOCS
             BEGIN PP_PARAMETERS
               TYPE Global
-              1 0.5 -0.5 0.0
+              1 0.5 -0.5 1.0
               TYPE Aquifer
               1 Coarse 0.1 100.0 1e-5 0.15 10.0 0.001
               1 Fine   0.001 0.5 1e-4 0.05 5.0 0.001

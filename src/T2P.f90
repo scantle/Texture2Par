@@ -1302,7 +1302,7 @@ module m_T2P
   !-------------------------------------------------------------------------------------------------!
 
   subroutine calc_block_parameters(this, pp_obj, tex_obs, par_out)
-    use m_pilotpoints, only: propnames
+    use m_pilotpoints, only: propnames, sanitize_pmean_exponent
     implicit none
     class(t_T2P), intent(inout)    :: this
     type(t_pilotpoints),intent(in) :: pp_obj(this%fmodel%ppzones%narr) ! Kmin, Kmax, Ss, Sy, Aniso, Kd, KHp, KVp, STp
@@ -1310,7 +1310,7 @@ module m_T2P
     type(t_layerdata),intent(out)  :: par_out(this%fmodel%nlayers)  !values([Kh, Kv, Ss, Sy], npoints) subsidence = [Kh, Kv, Sskec, Sy, Sskef, Sskvf, Kvf,BEQ,NEQ]
     integer                        :: i, k, r
     integer                        :: Kmin, Kmax, Ss, Sy, Aniso, Kd, KHp, KVp, Stp, Sske, Sskv, KvI
-    real                           :: wf_sum, wc_sum, beq, thk_adj, thk_sf, n_adj
+    real                           :: wf_sum, wc_sum, beq, thk_adj, thk_sf, n_adj, pkh, pkv, pst
     real    ,allocatable           :: depths(:),thk(:),KhD(:,:),KvD(:,:)
 
     ! Get parameter ids (indices in matrix, not the actual values)
@@ -1368,17 +1368,21 @@ module m_T2P
         KhD(i,:) = pp_obj(r)%values(i, Kmin, :) + pp_obj(r)%values(i, Kmax, :) * exp(-1 *pp_obj(r)%values(i, Kd, :) * depths(i))
         ! Kv - Depth adjusted, calculated from anisotropy
         KvD(i,:) = KhD(i,:) / pp_obj(r)%values(i, Aniso, :)
+        ! Power-mean exponents, kept away from zero (interpolated values can cross zero)
+        pkh = sanitize_pmean_exponent(pp_obj(r)%values(i, KHp, 1))
+        pkv = sanitize_pmean_exponent(pp_obj(r)%values(i, KVp, 1))
+        pst = sanitize_pmean_exponent(pp_obj(r)%values(i, STp, 1))
         ! Kh
-        par_out(k)%values(1,i) = DOT_PRODUCT(KhD(i,:)**pp_obj(r)%values(i, KHp, 1), tex_obs(k)%values(:,i)) ** (1.0 / pp_obj(r)%values(i, KHp, 1))
+        par_out(k)%values(1,i) = DOT_PRODUCT(KhD(i,:)**pkh, tex_obs(k)%values(:,i)) ** (1.0 / pkh)
         ! Kv
-        par_out(k)%values(2,i) = DOT_PRODUCT(KvD(i,:)**pp_obj(r)%values(i, KVp, 1), tex_obs(k)%values(:,i)) ** (1.0 / pp_obj(r)%values(i, KVp, 1))
+        par_out(k)%values(2,i) = DOT_PRODUCT(KvD(i,:)**pkv, tex_obs(k)%values(:,i)) ** (1.0 / pkv)
         if (this%opt%SUBSIDENCE_ON) then
           ! Calculate total "weights" for fine and coarse
           wf_sum = sum( tex_obs(k)%values(this%fine_classes,  i) )
           wc_sum = sum( tex_obs(k)%values(this%coarse_classes,i) )
           if (wc_sum>0.0) then
             ! SskeC
-            par_out(k)%values(3,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sske,this%coarse_classes)**pp_obj(r)%values(i, STp, 1), tex_obs(k)%values(this%coarse_classes,i)/wc_sum) ** (1.0 / pp_obj(r)%values(i, STp, 1))
+            par_out(k)%values(3,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sske,this%coarse_classes)**pst, tex_obs(k)%values(this%coarse_classes,i)/wc_sum) ** (1.0 / pst)
           else
             par_out(k)%values(3,i) = 0.0
           end if
@@ -1386,12 +1390,12 @@ module m_T2P
               this%interbed_final(k)%values(1,i) >= this%opt%MIN_IB_COUNT .and. &
               this%interbed_final(k)%values(2,i) >= this%opt%MIN_IB_THICK) then
             ! SskeF
-            par_out(k)%values(5,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sske,this%fine_classes)**pp_obj(r)%values(i, STp, 1), tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pp_obj(r)%values(i, STp, 1))
+            par_out(k)%values(5,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sske,this%fine_classes)**pst, tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pst)
             ! SskvF
-            par_out(k)%values(6,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sskv,this%fine_classes)**pp_obj(r)%values(i, STp, 1), tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pp_obj(r)%values(i, STp, 1))
+            par_out(k)%values(6,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sskv,this%fine_classes)**pst, tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pst)
             ! KvI
-            !LS par_out(k)%values(7,i) = DOT_PRODUCT(KvD(i,this%fine_classes)**pp_obj(r)%values(i, KVp, 1), tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pp_obj(r)%values(i, KVp, 1))
-            par_out(k)%values(7,i) = DOT_PRODUCT(pp_obj(r)%values(i,KvI,this%fine_classes)**pp_obj(r)%values(i, KVp, 1), tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pp_obj(r)%values(i, KVp, 1))
+            !LS par_out(k)%values(7,i) = DOT_PRODUCT(KvD(i,this%fine_classes)**pkv, tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pkv)
+            par_out(k)%values(7,i) = DOT_PRODUCT(pp_obj(r)%values(i,KvI,this%fine_classes)**pkv, tex_obs(k)%values(this%fine_classes,i)/wf_sum) ** (1.0 / pkv)
             ! B equivalent (BEQ) and N equivalent (NEQ) calculations
             thk_adj = min(thk(i)*0.999, this%interbed_final(k)%values(2,i))     ! prevent interbed thicness exceeding layer thickness
             thk_sf = thk_adj / this%interbed_final(k)%values(2,i)               ! scaling factor to adjust interpolated interbed thickness to layer thickness
@@ -1405,10 +1409,10 @@ module m_T2P
           end if
         else
           ! Ss
-          par_out(k)%values(3,i) = DOT_PRODUCT(pp_obj(r)%values(i,Ss,:)**pp_obj(r)%values(i, STp, 1), tex_obs(k)%values(:,i)) ** (1.0 / pp_obj(r)%values(i, STp, 1))
+          par_out(k)%values(3,i) = DOT_PRODUCT(pp_obj(r)%values(i,Ss,:)**pst, tex_obs(k)%values(:,i)) ** (1.0 / pst)
         end if
         ! Sy
-        par_out(k)%values(4,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sy,:)**pp_obj(r)%values(i, STp, 1), tex_obs(k)%values(:,i)) ** (1.0 / pp_obj(r)%values(i, STp, 1))
+        par_out(k)%values(4,i) = DOT_PRODUCT(pp_obj(r)%values(i,Sy,:)**pst, tex_obs(k)%values(:,i)) ** (1.0 / pst)
       end do
 
       deallocate(KhD, KvD)
