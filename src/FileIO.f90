@@ -265,11 +265,13 @@ module m_file_io
     type(t_vstring)                   :: temp_str
     integer                           :: index
 
+    logical                           :: upper
+
+    upper = .false.
+    if (present(toupper)) upper = toupper
     call vstring_new(temp_str, list)
-    if (present(toupper)) then
-      if (toupper) then
-        index = vstrlist_search(vstrlist_split(temp_str, ","), vstring_toupper(vstrlist_index(strings, i)) )
-      end if
+    if (upper) then
+      index = vstrlist_search(vstrlist_split(temp_str, ","), vstring_toupper(vstrlist_index(strings, i)) )
     else
       index = vstrlist_search(vstrlist_split(temp_str, ","), vstrlist_index(strings, i) )
     end if

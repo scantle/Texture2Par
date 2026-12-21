@@ -30,7 +30,7 @@ module m_flow_model
   ! by each derived class.
 
     integer                        :: model_type              ! 1 - grid, 2 - IWFM, 3 - MODFLOW 2000
-    real                           :: xoff,yoff,rot           ! Conversion from/to global coordinates
+    real                           :: xoff=0.0,yoff=0.0,rot=0.0 ! Conversion from/to global coordinates (optional inputs)
     integer                        :: nlayers                 ! Number of model layers
     integer                        :: ngrids                  ! Number of unique model grid (xy) layers
     integer                        :: ncol=0                  ! Number of columns for structured grid

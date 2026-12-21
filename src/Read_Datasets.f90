@@ -173,7 +173,7 @@ module m_read_datasets
 
       ! The real work begins
       do j=1, nlines
-        write(tmp, '(i)') j+1
+        write(tmp, '(i0)') j+1
         read(reader%unit, "(A)", iostat=reader%ioerr, iomsg=iomsg) line
         call reader%iomsg_handler(iomsg)
         call multisplit(ios, colmap%maxcol, lw, rw, line)
@@ -323,8 +323,8 @@ module m_read_datasets
       call grid%find_duplicate_coordinates(location_indices(:nlocations), duplicates_found, &
                                            duplicate_first, duplicate_second)
       if (duplicates_found) then
-        write(tmp , '(i)') duplicate_first + idx_offset
-        write(tmp2, '(i)') duplicate_second + idx_offset
+        write(tmp , '(i0)') duplicate_first + idx_offset
+        write(tmp2, '(i0)') duplicate_second + idx_offset
         write(duplicate_message,'(5A,2(G0,1X))') 'Co-located data points at Loc IDs ', &
           trim(adjustl(tmp)), ' and ', trim(adjustl(tmp2)), ' share XY coordinates: ', &
           grid%coords(:,duplicate_first)
@@ -498,7 +498,7 @@ module m_read_datasets
       ipoint = 1
       hsu_id = 1
       lineloop: do j=1, nlines
-        write(tmp, '(i)') j+1
+        write(tmp, '(i0)') j+1
         read(reader%unit, "(A)", iostat=reader%ioerr, iomsg=iomsg) line
         call reader%iomsg_handler(iomsg)
         call multisplit(ios, colmap%maxcol, lw, rw, line)
@@ -948,7 +948,7 @@ module m_read_datasets
   end do
 
   do j = 1, nlines
-    write(tmp, '(i)') j+1
+    write(tmp, '(i0)') j+1
     read(reader%unit, "(A)", iostat=reader%ioerr, iomsg=iomsg) line
     if (reader%ioerr /= 0) exit
     call reader%iomsg_handler(iomsg)

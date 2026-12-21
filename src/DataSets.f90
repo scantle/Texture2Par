@@ -5,7 +5,7 @@ module m_datasets
   type  :: t_dataset  ! Abstract Base Class
 
     integer,allocatable            :: category(:)      ! Zones, Hydrostratigraphic Units (HSUs)
-    type(t_grid),pointer           :: grid             ! Grid
+    type(t_grid),pointer           :: grid => null()   ! Grid
     ! Doesn't even have any data! Because array dimensions differ, subclasses are controversially
     ! allowed to have their own data storage
 

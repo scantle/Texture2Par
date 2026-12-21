@@ -850,6 +850,7 @@ end subroutine read_ppparm_block
     dim=2  ! Hardcoded, for now
 
     ! Loop until end of block or end of file
+    status = 0
     do
       if (status /= 0) exit  ! Exit if inner loop variogram read loop found the end
       call reader%next_block_item(status, id, strings, length)

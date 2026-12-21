@@ -33,29 +33,29 @@ module m_T2P
     class(t_flow_model),pointer        :: fmodel      => null()
     class(t_interpolator),pointer      :: interp_data => null()
     class(t_interpolator),pointer      :: interp_pp   => null()
-    type(t_layerdata),pointer          :: datasets(:,:)           ! Datasets (dataset, layer) (1+nsecondary, layer)
-    type(t_layerdata),pointer          :: dset_intermediate(:,:)  ! texture or parameters data interpolated to model grid (nsets, nlayers)
-    type(t_layerdata),pointer          :: par(:)                  ! Final model hydraulic parameters (nlayers)&values(npar, npoints)
-    type(t_layerdata),pointer          :: interbed_count(:)       ! interbed counts by (layer) with %values(1,:) of counts by location
-    type(t_layerdata),pointer          :: interbed_thick(:)       ! interbed thickness by (layer) with %values(2,:) (thicknesses, squared thicknesses)
-    type(t_layerdata),pointer          :: interbed_final(:)       ! Where the kriged interbed ararys are stored %values(3,:) (count, thick, thick^2)
-    type(t_pilotpoints),pointer        :: pilot_points
-    type(t_pilotpoints),pointer        :: pilot_points_aquitard
+    type(t_layerdata),pointer          :: datasets(:,:) => null() ! Datasets (dataset, layer) (1+nsecondary, layer)
+    type(t_layerdata),pointer          :: dset_intermediate(:,:) => null() ! texture or parameters data interpolated to model grid (nsets, nlayers)
+    type(t_layerdata),pointer          :: par(:) => null()        ! Final model hydraulic parameters (nlayers)&values(npar, npoints)
+    type(t_layerdata),pointer          :: interbed_count(:) => null() ! interbed counts by (layer) with %values(1,:) of counts by location
+    type(t_layerdata),pointer          :: interbed_thick(:) => null() ! interbed thickness by (layer) with %values(2,:) (thicknesses, squared thicknesses)
+    type(t_layerdata),pointer          :: interbed_final(:) => null() ! Where the kriged interbed ararys are stored %values(3,:) (count, thick, thick^2)
+    type(t_pilotpoints),pointer        :: pilot_points          => null()
+    type(t_pilotpoints),pointer        :: pilot_points_aquitard => null()
 
     ! Counters
-    integer                            :: npar        ! Kh, Kv, Ss, Sy
-    integer                            :: nclasses    ! Number of data classes
-    integer                            :: ntexclasses ! Texture datasets (for which hydraulic properties exist) (one may be inferred)
-    integer                            :: nprimary    ! Number of active primary datasets for kriging (texture or parameter, see opt%INTERP_ORDER)
-    integer                            :: nsecondary  ! Number of covariate data classes
-    integer                            :: ndatasets   ! Number of dataset objects (one for primary datasets, n for secondary)
-    integer                            :: nvario      ! Number of variograms, eventually passed to interpolator (if kriging)
-    integer                            :: ndatafiles  ! Number of data files to read in
-    integer                            :: nhsus       ! Number of Hydrostratigraphic Units (HSUs)
+    integer                            :: npar = 0    ! Kh, Kv, Ss, Sy
+    integer                            :: nclasses = 0 ! Number of data classes
+    integer                            :: ntexclasses = 0 ! Texture datasets (for which hydraulic properties exist) (one may be inferred)
+    integer                            :: nprimary = 0 ! Number of active primary datasets for kriging (texture or parameter, see opt%INTERP_ORDER)
+    integer                            :: nsecondary = 0 ! Number of covariate data classes
+    integer                            :: ndatasets = 0 ! Number of dataset objects (one for primary datasets, n for secondary)
+    integer                            :: nvario = 0  ! Number of variograms, eventually passed to interpolator (if kriging)
+    integer                            :: ndatafiles = 0 ! Number of data files to read in
+    integer                            :: nhsus = 0   ! Number of Hydrostratigraphic Units (HSUs)
                                                       ! (Formerly "geologic zones")
 
     ! Trackers
-    type(t_vstringlist),pointer        :: class_names           ! Data class names
+    type(t_vstringlist),pointer        :: class_names => null() ! Data class names
     type(t_vstringlist)                :: parnames              ! Names of output parameters calculated
     type(t_vstringlist)                :: ibparnames            ! Names of subsidence interbed parameters calculated
     integer,pointer                    :: nsecondary_by_id(:)=>null() ! Connections (covariates) per [class, hyd property]
@@ -65,25 +65,25 @@ module m_T2P
     type(t_vstringlist)                :: dataset_trans         ! dataset transformations (same order as filenames)
     type(t_vstringlist)                :: dataset_trans_params  ! dataset transformation parameters (same order as filenames) (unimplemented)
     type(t_dataset_colmap),allocatable :: dataset_colmap(:)     ! User-input column mappings for datasets (same order as filenames)
-    type(t_category),pointer           :: dataset_ppzones       ! Pilot point zone dataset grid arrays & tracking (when INTERP_ORDER=AFTER)
+    type(t_category),pointer           :: dataset_ppzones => null() ! Pilot point zone dataset grid arrays & tracking (when INTERP_ORDER=AFTER)
     integer,allocatable                :: fine_classes(:)       ! Fine classes (for subsidence)
     integer,allocatable                :: coarse_classes(:)     ! Coarse classes (all classes not in fine_classes). Needed for SskeC.
 
     ! Read trackers - used to check if a block has been read (and make sure it exists)
-    logical                          :: has_opt
-    logical                          :: has_classes
-    logical                          :: has_covar
-    logical                          :: has_interp
-    logical                          :: has_vario
-    logical                          :: has_fmodel
-    logical                          :: has_pplocs
-    logical                          :: has_pplocs_aquitards
-    logical                          :: has_pp
-    logical                          :: has_datafiles
+    logical                          :: has_opt = .false.
+    logical                          :: has_classes = .false.
+    logical                          :: has_covar = .false.
+    logical                          :: has_interp = .false.
+    logical                          :: has_vario = .false.
+    logical                          :: has_fmodel = .false.
+    logical                          :: has_pplocs = .false.
+    logical                          :: has_pplocs_aquitards = .false.
+    logical                          :: has_pp = .false.
+    logical                          :: has_datafiles = .false.
 
     ! Groups (HSUs, PP Zones)
-    logical                          :: has_hsus
-    logical                          :: has_ppzones
+    logical                          :: has_hsus = .false.
+    logical                          :: has_ppzones = .false.
 
   contains
     ! Setup procedures
@@ -944,7 +944,7 @@ module m_T2P
       ! Again, assumes uniformity of grid by layer
       pp_to => this%datasets(1,1)%grid
       cat_to => this%dataset_ppzones
-      active_to = 1  ! all dataset points must be active
+      active_to = .true.  ! all dataset points must be active
     end if
 
     ! Interpolate PP to PPTO_grid
@@ -1667,7 +1667,7 @@ module m_T2P
     if (this%has_covar) then
       call log%write_line('-- INTERPOLATION SETUP: [Primary] : [Secondary]', blank_start=1)
       do i=1, this%nprimary
-        write(id, '(i)') i
+        write(id, '(i0)') i
         call vstring_cast(vstrlist_index(this%class_names, i), temp)
         line = '  ' // trim(adjustl(id)) // '. ' // trim(temp) // ' :'
         if (this%nsecondary_by_id(i)==0) then
@@ -1687,7 +1687,7 @@ module m_T2P
     else
       call log%write_line('-- INTERPOLATION SETUP: (no covariates)', blank_start=1)
       do i=1, this%nprimary
-        write(id, '(2x,i)') i
+        write(id, '(2x,i12)') i
         call vstring_cast(vstrlist_index(this%class_names, i), temp)
         line = trim(id) // '. ' // trim(temp)
         call log%write_line(line)
@@ -1735,7 +1735,7 @@ module m_T2P
     character(100)                   :: line_out, temp
 
     if (present(value)) then
-      write(temp,'(i)') value
+      write(temp,'(i12)') value
     else
       temp = ''
     end if

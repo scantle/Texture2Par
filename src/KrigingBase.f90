@@ -10,11 +10,11 @@ module m_kriging_base
   type, abstract, extends(t_interpolator) :: t_kriging_base
     integer                   :: nvario
     integer                   :: nzones
-    integer,pointer           :: nstruct(:)
-    integer,pointer           :: nnear(:)
+    integer,pointer           :: nstruct(:) => null()
+    integer,pointer           :: nnear(:) => null()
     type(t_vstringlist)       :: zones
     integer,allocatable       :: cat2zone(:)
-    type(t_vgm),pointer       :: variograms(:,:)
+    type(t_vgm),pointer       :: variograms(:,:) => null()
     integer,allocatable       :: global_vario_idx(:,:,:)
     character(80),allocatable :: vario_names(:)             ! For warnings, set for direct variograms only
     logical,allocatable       :: warned_short_range(:)
