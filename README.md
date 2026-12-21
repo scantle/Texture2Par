@@ -52,6 +52,24 @@ If GNU Make is installed as `mingw32-make`, substitute that command for `make`. 
 
 Both build routes write `bin/Texture2Par.exe`. This repository does not currently provide a supported Linux or macOS build configuration.
 
+### GNU Fortran (gfortran)
+
+Intel IFX remains the primary compiler, but the code is also kept building and passing the test suite with gfortran. On Windows, install [MSYS2](https://www.msys2.org/) and, from an MSYS2 shell, the UCRT64 toolchain:
+
+```sh
+pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-libgomp make
+```
+
+Then, from the repository root:
+
+```powershell
+.\build_gfortran\build.ps1                 # release -> bin\Texture2Par_gfortran.exe
+.\build_gfortran\build.ps1 -Config debug   # -fcheck=all + FP traps -> bin\Texture2Par_gfortran_debug.exe
+.\build_gfortran\build.ps1 -Rebuild -Test  # clean build, then run pytest against it
+```
+
+The gfortran executable is statically linked (no extra DLLs). The debug build enables runtime bounds/pointer checks and traps invalid, divide-by-zero and overflow floating-point operations; pass `FPE=0` to `make` in `build_gfortran` to turn the traps off. The source lists in `build_gfortran/makefile` mirror `build_ifx/makefile`, so add new source files to both.
+
 ### Intel OpenMP runtime DLL
 
 The downloadable Windows release is built with OpenMP support and requires

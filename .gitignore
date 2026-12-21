@@ -47,6 +47,7 @@ build/Debug/**
 build/release/**
 build/x64/**
 build_ifx/**
+build_gfortran/build/
 src/Libraries/*/Release/**
 src/Libraries/*/x64/**
 src/Libraries/*/Debug/**
