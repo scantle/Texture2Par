@@ -146,6 +146,64 @@ class TestModflowTemplateOutput:
         assert not result.output_exists("model.lpf")
 
 
+def _lpf_round_trip(run_t2p, template: str):
+    """Write an LPF from `template`, then feed that output back in as the template.
+
+    MODFLOW-USG reads the template with the same LPF reader as a model run, so the
+    second run fails if the writer drops or misorders anything the reader expects.
+    Returns (first_output_text, second_output_text).
+    """
+    base = {name: value for name, value in BLOCK_FILES.items() if name != "model.lpf"}
+    first = run_t2p(_modflow_parameter_input(),
+                    extra_files={**base, "model_template.lpf": template})
+    assert first.returncode == 0, first.combined
+    written = first.output_file("model.lpf").read_text(encoding="utf-8")
+    first.output_file("model.lpf").unlink()
+
+    second = run_t2p(_modflow_parameter_input(),
+                     extra_files={**base, "model_template.lpf": written})
+    assert second.returncode == 0, second.combined
+    return written, second.output_file("model.lpf").read_text(encoding="utf-8")
+
+
+def _lpf_header(text: str) -> list[str]:
+    """Item 1 through item 7 (everything before the first array control record)."""
+    lines = [line for line in text.splitlines() if not line.startswith("#")]
+    end = next(i for i, line in enumerate(lines) if line.lstrip().startswith("INTERNAL"))
+    return [" ".join(line.split()) for line in lines[:end]]
+
+
+class TestModflowLpfRoundTrip:
+
+    def test_wetting_item_and_wetdry_arrays_survive_round_trip(self, run_t2p):
+        # Convertible, wettable layer: item 7 (WETFCT IWETIT IHDWET) and a WETDRY array
+        template = ("0 -1.0E+30 0\n"
+                    "1\n0\n1.0\n0\n1\n"
+                    "0.5 2 1\n"
+                    "CONSTANT 1.0\nCONSTANT 1.0\nCONSTANT -0.01\n")
+        first, second = _lpf_round_trip(run_t2p, template)
+        header = _lpf_header(first)
+        assert header[-1].split()[1:] == ["2", "1"], header
+        assert float(header[-1].split()[0]) == 0.5
+        assert "WETDRY" in first
+        assert _lpf_header(second) == header
+
+    def test_thickstrt_negative_laytyp_survives_round_trip(self, run_t2p):
+        # The reader turns LAYTYP<0 into 0 (+LAYSTRT=1) under THICKSTRT; the writer must
+        # write it back as negative or the layer silently loses THICKSTRT treatment.
+        template = ("0 -1.0E+30 0 THICKSTRT\n"
+                    "-1\n0\n1.0\n0\n0\n"
+                    "CONSTANT 1.0\nCONSTANT 1.0\n")
+        first, second = (_lpf_header(text) for text in _lpf_round_trip(run_t2p, template))
+        assert "THICKSTRT" in first[0]
+        assert first[1] == "-1", first
+        assert second == first
+
+    def test_noparcheck_is_never_written(self, run_t2p):
+        first, _ = _lpf_round_trip(run_t2p, MODFLOW_LPF_TEMPLATE)
+        assert "NOPARCHECK" not in first
+
+
 class TestIwfmTemplateOutput:
 
     def test_missing_groundwater_target_is_created_from_template(self, run_t2p):

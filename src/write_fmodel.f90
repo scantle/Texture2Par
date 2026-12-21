@@ -1,5 +1,5 @@
 module m_write_fmodel
-  use m_error_handler, only: error_handler
+  use m_error_handler, only: error_handler, write_warnings
 
   contains
 !-----------------------------------------------------------------------------!
@@ -63,6 +63,7 @@ subroutine writeIWFMgwfile(gwtemp, gwfile, par, nlayers, nnodes, nodeid, is_aqui
   if (ngroup > 0) then
     write(*,'(a)') 'ERROR - NGROUP > 0 in Groundwater file (parametric grid)'
     write(*,'(a)') 'Only NGROUP = 0 is supported (node parameters)'
+    call write_warnings()
     stop
   end if
   ! Copy all the way down to aquifer parameter section
@@ -101,6 +102,7 @@ end subroutine writeIWFMgwfile
 !-----------------------------------------------------------------------------!
 
 subroutine writeIWFMsubfile(subtemp, subfile, par, nlayers, nnodes, nodeid, is_aquitard, is_active_layer)
+  use m_error_handler, only: write_warnings
   use m_file_io, only: t_file_reader, t_file_writer, open_file_reader, open_file_writer
   use m_datasets, only: t_layerdata
   implicit none
@@ -151,6 +153,7 @@ subroutine writeIWFMsubfile(subtemp, subfile, par, nlayers, nnodes, nodeid, is_a
   if (ngroup > 0) then
     write(*,'(a)') 'ERROR - NGROUP > 0 in Subsidence file (parametric grid)'
     write(*,'(a)') 'Only NGROUP = 0 is supported (node parameters)'
+    call write_warnings()
     stop
   end if
   ! Conversion Factors (ensure all we are writing are set to 1.0)
@@ -332,28 +335,33 @@ end subroutine
 !3A-----WRITE ITEM 1
       ! Assemble Options
       lpfoptions=''
-      if(ISFAC==1)  lpfoptions = trim(lpfoptions) // ' STORAGECOEFFICIENT'
+      ! STORAGECOEFFICIENT is intentionally not carried over: Texture2Par writes specific storage
+      ! (Ss), so the reader must multiply by thickness itself.
+      if(ISFAC==1)  write(*,'(4x,a)') 'Note - STORAGECOEFFICIENT option dropped; '// &
+                                      'specific storage (Ss) is written instead'
       if(ICONCV==1) lpfoptions = trim(lpfoptions) // ' CONSTANTCV'
       if(ITHFLG==1) lpfoptions = trim(lpfoptions) // ' THICKSTRT'
       if(NOCVCO==1) lpfoptions = trim(lpfoptions) // ' NOCVCORRECTION'
       if(NOVFC==1)  lpfoptions = trim(lpfoptions) // ' NOVFC'
-      if(NOPCHK==1) lpfoptions = trim(lpfoptions) // ' NOPARCHECK'
+      ! NOPARCHECK only applies to named parameters, which are never written (NPLPF=0)
       if(IBPN==1)   lpfoptions = trim(lpfoptions) // ' BUBBLEPT'
 
-      ! Write data set 1 & options
+      ! Write data set 1 & options (read free-format by URWORD)
       IF((IUNSTR == 0).and.(gwftyp=='LPF')) then
-        write(OUT,'(I4,es13.5,I5,A)') IBCFCB, HDRY, NPLPF, trim(lpfoptions)
+        write(OUT,'(I10,1x,es13.5,I5,A)') IBCFCB, HDRY, NPLPF, trim(lpfoptions)
       ELSE IF ((IUNSTR == 0).and.(gwftyp=='UPW')) then
-        write(OUT,'(I4,1es13.5,2I5,A)') IBCFCB, HDRY, NPLPF,IPHDRY, trim(lpfoptions)
+        write(OUT,'(I10,1x,es13.5,2I5,A)') IBCFCB, HDRY, NPLPF,IPHDRY, trim(lpfoptions)
       else
-        write(OUT,'(I4,1es13.5,2I5,A)') IBCFCB, HDRY, NPLPF, IKCFLAG, trim(lpfoptions)
+        write(OUT,'(I10,1x,es13.5,2I5,A)') IBCFCB, HDRY, NPLPF, IKCFLAG, trim(lpfoptions)
       end if
 
 !4------WRITE LAYTYP, LAYAVG, CHANI, LAYVKA, LAYWET, LAYSTRT.
 
       write(fmt(1),'("(",i5,"i3)")') nlay
       write(fmt(2),'("(",i5,"es12.4e2)")') nlay
-      WRITE(OUT,fmt(1)) (LAYTYP(K),K=1,NLAY)
+      ! The reader resets LAYTYP<0 to 0 (setting LAYSTRT=1) under THICKSTRT; restore the negative
+      ! flag so the written file means the same thing when read back.
+      WRITE(OUT,fmt(1)) (merge(-1, LAYTYP(K), LAYSTRT(K)==1), K=1,NLAY)
       WRITE(OUT,fmt(1)) (LAYAVG(K),K=1,NLAY)
       WRITE(OUT,fmt(2)) (CHANI(K),K=1,NLAY)
       !WRITE(OUT,fmt(1)) (LAYVKA(K),K=1,NLAY)
@@ -364,10 +372,10 @@ end subroutine
         WRITE(OUT,fmt(1)) (LAYWET(K),K=1,NLAY)
       end if
 
-!4G-----WRITE WETTING INFORMATION.
-       IF(NWETD.EQ.1) THEN
-         READ(IN,*) WETFCT,IWETIT,IHDWET
-      END IF
+!4G-----WRITE WETTING INFORMATION (item 7: read only if LAYWET is non-zero for any layer)
+      if (gwftyp/='UPW') then
+        if (any(LAYWET(1:NLAY)/=0)) write(OUT,'(es13.5,2I10)') WETFCT, IWETIT, IHDWET
+      end if
 
 !6------WRITE PARAMETER DEFINITIONS
       IF(NPLPF.GT.0) THEN
@@ -379,7 +387,7 @@ end subroutine
 !7------READ PARAMETERS AND CONVERT FOR UNSTRUCTURED AND STRUCTURED GRIDS
       IF(IUNSTR.EQ.0) THEN
         CALL t2p_SGWF2LPFU1S(OUT,NPHK,NPHANI,NPVK,NPVANI,NPSS,NPSY,NPVKCB, &
-                         STOTXT,NOPCHK, par)
+                         STOTXT,NOPCHK, par, gwftyp=='UPW')
       ELSE
         ! Not implemented yet
         write(*,*) 'ERROR - USG LPF READER NOT IMPLEMENTED'
@@ -393,7 +401,7 @@ end subroutine
 
 !-----------------------------------------------------------------------------!
   SUBROUTINE t2p_SGWF2LPFU1S(OUT,NPHK,NPHANI,NPVK,NPVANI,NPSS,NPSY, &
-                          NPVKCB,STOTXT,NOPCHK, par)
+                          NPVKCB,STOTXT,NOPCHK, par, is_upw)
 !     ******************************************************************
 !     ALLOCATE AND READ DATA FOR LAYER PROPERTY FLOW PACKAGE FOR STRUCTURED GRID
 !     ******************************************************************
@@ -416,6 +424,7 @@ end subroutine
       ! Input
       integer,intent(in)   :: out
       type(t_layerdata),pointer  :: par(:)
+      logical,intent(in)   :: is_upw   ! UPW: LAYWET is written as 0, so no WETDRY arrays
 
       ! Location
       character*12         :: loc='INTERNAL'
@@ -516,15 +525,15 @@ end subroutine
 !3F-----WRITE CONFINING BED VERTICAL HYDRAULIC CONDUCTIVITY (VKCB)
       IF(LAYCBD(K).NE.0) THEN
         WRITE(OUT,22) adjustl(loc),1.0,fmt,-1,ANAME(5),' LAYER ',K
+        ! Texture2Par does not estimate confining-bed Kv; carry over the template values
         DO i=1, nrow
-!          write(OUT,'(10es12.4)') VKCB(wh(i,k):wh(i,nlay+k))
-          !write(OUT,'(10es12.4)') KvB_aqtard((i-1)*ncol+1:i*ncol,k)
+          write(OUT,'(10es12.4)') VKCB(wh(i,k):wh(i,nlay+k))
         end do
       end if
 
 !3G-----READ WETDRY CODES IF WETTING CAPABILITY HAS BEEN INVOKED
 !3G-----(LAYWET NOT 0).
-      IF(LAYWET(K).NE.0) THEN
+      IF(LAYWET(K).NE.0 .and. .not. is_upw) THEN
         WRITE(OUT,22) adjustl(loc),1.0,fmt,-1,ANAME(8),' LAYER ',K
         DO i=1, nrow
           write(OUT,'(10es12.4)') WETDRY(wh(i,k):wh(i,nlay+k))
