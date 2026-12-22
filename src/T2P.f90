@@ -955,7 +955,7 @@ module m_T2P
     if (this%opt%SUBSIDENCE_ON) then
       allocate(this%interbed_final(this%fmodel%nlayers))
       ib_to => this%fmodel%grid(1)%ptrgrid
-      call this%write_status("Interpolating Interbed Parameters to "//trim(this%fmodel%name)//" Grid")
+      call this%write_status("Interpolating Interbed Parameters to "//trim(this%fmodel%name)//" Grid", nblank)
       call this%interpolate_ib(ib_to, this%fmodel%hsus, this%fmodel%active_nodes_flat, this%interbed_final)
     end if
 
