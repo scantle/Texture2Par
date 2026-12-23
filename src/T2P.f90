@@ -1026,6 +1026,14 @@ module m_T2P
       allocate(results(k)%values(to_grid%n, size(observations%values,2), this%ntexclasses))
       results(k)%values = NODATA
 
+      ! Aquitard pilot points have no storage properties (IWFM aquitards have no storage). Set
+      ! those to 1.0 so calc_block_parameters gives finite, unused values instead of NODATA math.
+      if (this%fmodel%pparr_aqtard(k)) then
+        do parameter_idx = 1, size(results(k)%values, 2)
+          if (.not. any(observations%active == parameter_idx)) results(k)%values(:,parameter_idx,:) = 1.0
+        end do
+      end if
+
       if (observations%nactive < 1) &
         call error_handler(4, opt_msg='Pilot-point interpolation has no active value columns')
       nvalues = observations%nactive * this%ntexclasses
