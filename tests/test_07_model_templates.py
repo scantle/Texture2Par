@@ -145,6 +145,23 @@ class TestModflowTemplateOutput:
         assert result.returncode == 0, result.combined
         assert not result.output_exists("model.lpf")
 
+    def test_quasi_3d_confining_bed_is_rejected(self, run_t2p):
+        # Two layers with a confining bed under layer 1 (LAYCBD = 1 0): three bottom arrays
+        # in DIS, and a VKCB array for layer 1 in LPF.
+        files = {
+            **BLOCK_FILES,
+            "model.dis": ("2 2 2 1 4 2\n1 0\nCONSTANT 1.0\nCONSTANT 1.0\n"
+                          "CONSTANT 100.0\nCONSTANT 90.0\nCONSTANT 85.0\nCONSTANT 70.0\n"
+                          "1.0 1 1.0 SS\n"),
+            "model.bas": "FREE\nCONSTANT 1\nCONSTANT 1\n-999.99\nCONSTANT 0.0\nCONSTANT 0.0\n",
+            "model.lpf": ("0 -1.0E+30 0\n0 0\n0 0\n1.0 1.0\n0 0\n0 0\n"
+                          "CONSTANT 1.0\nCONSTANT 1.0\nCONSTANT 0.005\n"
+                          "CONSTANT 1.0\nCONSTANT 1.0\n"),
+        }
+        result = run_t2p(_block_modflow_t2p(), extra_files=files)
+        assert result.returncode != 0
+        assert "Quasi-3D confining beds" in result.combined
+
 
 def _lpf_round_trip(run_t2p, template: str):
     """Write an LPF from `template`, then feed that output back in as the template.

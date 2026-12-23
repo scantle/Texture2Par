@@ -1960,6 +1960,11 @@ module m_flow_model
       error stop
     end if
 
+    ! Quasi-3D confining beds aren't layers in T2P, so their textures and thickness would be
+    ! merged into the layer below. Not supported: model them as layers instead.
+    if (any(LAYCBD(1:NLAY) /= 0)) &
+      call error_handler(1, this%sim_file, 'Quasi-3D confining beds (LAYCBD not 0 in DIS) are not supported')
+
     ! Handle MODFLOW settings
     ! UPW or LPF (or none)
     this%layfile = 0
