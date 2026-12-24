@@ -3,7 +3,7 @@ module m_T2P
   use m_vstringlist
   use m_vstring, only: t_vstring, vstring_toupper
   use m_error_handler, only: error_handler,warning_handler,warnings
-  use m_options, only: t_options
+  use m_options, only: t_options, CK_MEAN_LIBKRIGING
   use m_datasets, only: t_layerdata, t_dataset, write_layerdata
   use m_flow_model, only: t_flow_model, t_iwfm_model, get_layer_thicknesses
   use m_pilotpoints, only: t_pilotpoints, setup_pilotpoint_property_arrays, add_pilotpoint_aquifer_parameter
@@ -813,6 +813,14 @@ module m_T2P
     if (this%opt%SUBSIDENCE_ON) call check_subsidence_inputs(this%opt)
 
     call this%check_variograms()
+
+    ! libkriging skips its local mean correction when simulating
+    if (this%opt%NSIM > 0 .and. this%nsecondary > 0 .and. .not. this%opt%READ_GRID .and. &
+        this%opt%INTERP_METHOD /= "SK" .and. this%opt%CK_MEAN_MODE == CK_MEAN_LIBKRIGING) then
+      call warning_handler("CK_MEAN_MODE LIBKRIGING does no standardization of secondary data with SGSIM, so "// &
+                           "results are biased when the primary and secondary means differ. "// &
+                           "Use CK_MEAN_MODE GLOBAL to standardize the secondary data.")
+    end if
 
   end subroutine check_major_inputs
 

@@ -132,6 +132,7 @@ and output-suppressed runs do not require model templates.
 |---|---|
 | `TestDirectVariograms` | Hol in 2D; Cir in 3D; Gau without a nugget; Lin/Pow ranges shorter than the spacing of points used together |
 | `TestCokriging` | cross sill and nugget limits; matching type, ranges, and angles; nested structures; three-variable sets |
+| `TestCokrigingMeans` | `CK_MEAN_MODE NONE` warns once when the secondary mean is far from the primary mean; simulation warns that the default mode does no standardization |
 | `TestHSUVariograms` | HSU variograms are checked with the global ones they are used with |
 | `TestWarningSections` | INPUT and RUN sections; warnings still written when T2P stops on an error |
 
@@ -180,7 +181,7 @@ contract tests above.
 | OK | Production libkriging path for model/data point support in 2-D/3-D and deterministic PP/interbed interpolation; `OK_LIB` is an alias. |
 | SK | Deterministic model/data point support in 2-D/3-D and structured blocks, including simple cokriging with a known mean per variable; PP/interbed SK is unsupported because those workflows define no SK mean. |
 | CK | Deterministic model/data point support in 2-D/3-D and structured blocks, including multiple secondary variables. |
-| CK mean modes | `LIBKRIGING` and `LEGACY_STANDARDIZED`; both use the libkriging CK solve. |
+| CK mean modes | `LIBKRIGING`, `GLOBAL` (also accepted as `LEGACY_STANDARDIZED`), and `NONE`; all use the libkriging CK solve. |
 | SGSIM OK | One point-support realization in 2-D/3-D, including categories/zones and observation variance. |
 | SGSIM SK | One point-support realization in 2-D/3-D, including categories/zones, observation variance, and simple co-simulation with one known global mean per variable. |
 | SGSIM CK | One primary-variable point-support realization in 2-D/3-D with CK mean modes, categories/zones, and observation variance. |
@@ -309,17 +310,21 @@ legacy SK mean.
 Deterministic secondary-data interpolation under default `OK` and its `OK_LIB`
 alias now uses the same libkriging backend with `nvar > 1`. Observations are
 packed separately for the primary and each connected secondary variable.
-Both CK mean modes use the same single-constraint libkriging covariance,
+All CK mean modes use the same single-constraint libkriging covariance,
 search, and solve path; only value preparation and libkriging's existing mean
 correction flag differ. Only the primary estimate and variance are scattered
 back to the model.
 
 `CK_MEAN_MODE LIBKRIGING` is the default. Secondary values are passed without
 Texture2Par's historical global shift, and libkriging applies its non-standard
-CK target-neighbourhood mean correction. `CK_MEAN_MODE LEGACY_STANDARDIZED`
+CK target-neighbourhood mean correction. `CK_MEAN_MODE GLOBAL` (or its older
+name, `LEGACY_STANDARDIZED`)
 instead shifts every secondary by `primary_global_mean-secondary_global_mean`
 and disables the local correction. This preserves Texture2Par's historical
-standardized mean formulation while still using libkriging. The underlying libkriging
+standardized mean formulation while still using libkriging. `CK_MEAN_MODE NONE`
+applies neither adjustment, so secondary values must already estimate the primary
+variable; T2P warns when the means differ by more than one primary standard
+deviation. The underlying libkriging
 `nonstd_ck_mean_correction` option remains true by default for other callers.
 
 Each auto- and cross-variogram in the zoned `global_vario_idx` map is supplied

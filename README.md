@@ -139,12 +139,17 @@ For a description of KrigeKit's design and validation, see:
 
 ## Version 2.1 compatibility notice
 
-Texture2Par 2.1 does **not** reproduce Texture2Par 2.0.x cokriging results exactly. Version 2.1 replaces the legacy cokriging implementation with the KrigeKit/libkriging engine and preserves the separate primary and secondary unbiasedness constraints of multivariable cokriging. Version 2.0.x could clip negative cokriging weights and jointly renormalize the remaining primary and secondary weights when `CORRECT_WEIGHTS` was enabled. That legacy correction changes the cokriging solution and is not applied to multivariable cokriging in 2.1.
+Texture2Par 2.1 does **not** reproduce Texture2Par 2.0.x cokriging results exactly. Version 2.1 replaces the legacy cokriging implementation with the KrigeKit/libkriging engine. It keeps the single unbiasedness constraint used in 2.0.x, where all primary and secondary weights together sum to one. Version 2.0.x could clip negative cokriging weights and jointly renormalize the remaining primary and secondary weights when `CORRECT_WEIGHTS` was enabled. That legacy correction changes the cokriging solution and is not applied to multivariable cokriging in 2.1.
 
-Version 2.1 also provides two cokriging mean treatments:
+Primary and secondary data usually have different means, so cokriging has to put them on a common level. Version 2.1 provides three ways to do that:
 
-- `CK_MEAN_MODE LIBKRIGING` is the default and is recommended for new work.
-- `CK_MEAN_MODE LEGACY_STANDARDIZED` applies the historical global secondary-mean shift for sensitivity analysis and comparison with older models. It does not restore the legacy clipped-weight solution and therefore is not an exact 2.0.x compatibility mode.
+- `CK_MEAN_MODE LIBKRIGING` (the default) compares each secondary value with the average of the secondary points used at that location. It responds to local contrasts and is not affected by broad shifts in the secondary data, but it can hide larger trends in that data, especially where the data are dense.
+- `CK_MEAN_MODE GLOBAL` compares each secondary value with the overall secondary mean, as Texture2Par 2.0.x did. It keeps larger trends, but it assumes that the primary and secondary data represent the same area and that their relationship is the same everywhere. It is also accepted under its older name, `LEGACY_STANDARDIZED`. It does not restore the legacy clipped-weight solution and therefore is not an exact 2.0.x compatibility mode.
+- `CK_MEAN_MODE NONE` uses secondary values as given. Use it only when the secondary data have already been converted to estimates of the primary variable, such as AEM resistivity converted to coarse fraction.
+
+Neither `LIBKRIGING` nor `GLOBAL` is best for every dataset. Try both and compare the results as maps, and against held-out wells where possible. If the `LIBKRIGING` result looks like kriging without the secondary data, the local means are probably hiding the trends in it.
+
+For cokriged simulation (`SGSIM`), use `GLOBAL`. `LIBKRIGING` currently does no standardization when simulating, and Texture2Par writes a warning.
 
 Models calibrated using 2.0.x cokriging should be reviewed and, where appropriate, recalibrated before adopting 2.1 results. See the [Version 2.1 migration guide](documentation/version-2.1-migration.md) for the rationale, expected differences, and recommended workflow.
 

@@ -227,6 +227,57 @@ class TestCokriging:
             assert "COARSE, RHO, SAL are not valid together" in warnings[0]
 
 
+class TestCokrigingMeans:
+    """CK_MEAN_MODE NONE needs a secondary that is already an estimate of the primary."""
+
+    # One standard deviation of Coarse is sqrt(0.02 + 0.07) = 0.3
+    VARIOGRAMS = {
+        "Coarse": f"Sph 0.02 0.07 {ISO}",
+        "Rho": f"Sph 0.0 0.08 {ISO}",
+        "Coarse:Rho": f"Sph 0.0 0.02 {ISO}",
+    }
+
+    def _warnings(self, run_t2p, dataset, grd, mode, shift):
+        files = _files(dataset, grd, ("Rho",))
+        lines = files["Rho.csv"].splitlines()
+        column = lines[0].split(",").index("Rho")
+        for i, line in enumerate(lines[1:], start=1):
+            values = line.split(",")
+            if len(values) > column and float(values[column]) > -999:
+                values[column] = str(float(values[column]) + shift)
+            lines[i] = ",".join(values)
+        files["Rho.csv"] = "\n".join(lines) + "\n"
+        result = run_t2p(_t2p(self.VARIOGRAMS, ("Rho",), options=f"CK_MEAN_MODE {mode}"),
+                         extra_files=files)
+        assert result.returncode == 0, result.combined
+        return [line for line in result.log.splitlines() if "CK_MEAN_MODE NONE:" in line]
+
+    @pytest.mark.parametrize("mode, shift, warns", [
+        ("NONE", 0.0, False),
+        ("NONE", 0.2, False),
+        ("NONE", 1.0, True),
+        ("LIBKRIGING", 1.0, False),
+        ("GLOBAL", 1.0, False),
+    ])
+    def test_unequal_means(self, run_t2p, minimal_dataset, minimal_grd, mode, shift, warns):
+        found = self._warnings(run_t2p, minimal_dataset, minimal_grd, mode, shift)
+        assert len(found) == (1 if warns else 0), found
+
+    @pytest.mark.parametrize("options, secondaries, warns", [
+        ("SGSIM", ("Rho",), True),                          # LIBKRIGING is the default
+        ("SGSIM\n  CK_MEAN_MODE GLOBAL", ("Rho",), False),
+        ("SGSIM\n  CK_MEAN_MODE NONE", ("Rho",), False),
+        ("SGSIM\n  INTERP_METHOD SK", ("Rho",), False),     # Simple cokriging uses known means
+        ("SGSIM", (), False),
+        ("", ("Rho",), False),
+    ])
+    def test_simulation_without_standardization(self, run, options, secondaries, warns):
+        variograms = self.VARIOGRAMS if secondaries else {"Coarse": self.VARIOGRAMS["Coarse"]}
+        result = run(variograms, secondaries, options=options)
+        found = [line for line in _section(result.log, "INPUT") if "no standardization" in line]
+        assert len(found) == (1 if warns else 0), result.log
+
+
 class TestHSUVariograms:
 
     def _run(self, run_t2p, zonal):

@@ -2472,7 +2472,7 @@ A A A A A A B B B
         ok_values = _read_coarse_texture_output(ok, ("Layer1",))["Layer1"].to_numpy()
         assert np.max(np.abs(ck_values - ok_values)) > 1e-4
 
-    @pytest.mark.parametrize("mean_mode", ["LIBKRIGING", "LEGACY_STANDARDIZED"])
+    @pytest.mark.parametrize("mean_mode", ["LIBKRIGING", "GLOBAL", "NONE"])
     def test_ck_sgsim_preserves_ck_mean_modes(self, run_t2p, mean_mode):
         r = self._run_ck(run_t2p, 55, mean_mode=mean_mode)
         assert r.returncode == 0, r.combined

@@ -375,9 +375,14 @@ END VARIOGRAMS
                                  "grid.grd": minimal_grd})
         assert "unknown option" not in r.combined.lower(), r.combined
 
-    @pytest.mark.parametrize("mode", ["LIBKRIGING", "LEGACY_STANDARDIZED"])
+    @pytest.mark.parametrize("mode, reported", [
+        ("LIBKRIGING", "LIBKRIGING"),
+        ("GLOBAL", "GLOBAL (LEGACY_STANDARDIZED)"),
+        ("LEGACY_STANDARDIZED", "GLOBAL (LEGACY_STANDARDIZED)"),
+        ("NONE", "NONE"),
+    ])
     def test_ck_mean_mode_accepted_and_reported(
-        self, run_t2p, minimal_dataset, minimal_grd, mode
+        self, run_t2p, minimal_dataset, minimal_grd, mode, reported
     ):
         r = run_t2p(_simple_t2p(options_extra=f"CK_MEAN_MODE {mode}"),
                     extra_files={"dataset.csv": minimal_dataset,
@@ -386,7 +391,7 @@ END VARIOGRAMS
         summary_line = next(
             line for line in r.log.splitlines() if "CK Mean Mode:" in line
         )
-        assert summary_line.rstrip().endswith(mode)
+        assert summary_line.split(":", 1)[1].strip() == reported
 
     def test_unknown_ck_mean_mode_rejected(
         self, run_t2p, minimal_dataset, minimal_grd

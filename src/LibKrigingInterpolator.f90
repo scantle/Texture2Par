@@ -1,7 +1,7 @@
 ! Batch-oriented Texture2Par backend for native libkriging OK and SK.
 module m_libkriging_interpolator
   use m_kriging_base, only: t_kriging_base
-  use m_options, only: t_options, CK_MEAN_LIBKRIGING, CK_MEAN_LEGACY_STANDARDIZED
+  use m_options, only: t_options, CK_MEAN_LIBKRIGING, CK_MEAN_GLOBAL, CK_MEAN_NONE
   use m_interpolation_types, only: t_interp_request, t_interp_result, INTERP_PURPOSE_MODEL, &
                                    PREDICT_ESTIMATE, PREDICT_SGSIM
   use m_libkriging_adapter, only: libkriging_solve, libkriging_interpolate_many, &
@@ -22,9 +22,11 @@ module m_libkriging_interpolator
     integer :: prediction_mode = KRIGING_PREDICT_ESTIMATE
     integer :: simulation_sequence = 0
     integer :: nthreads = 1
+    logical :: warned_unequal_means = .false.
   contains
     procedure :: interpolate => interpolate_kriging
     procedure, private :: interpolate_many => interpolate_many_libkrige
+    procedure, private :: check_ck_means
   end type t_kriging_interpolator
 
 contains
@@ -37,13 +39,50 @@ contains
       case (CK_MEAN_LIBKRIGING)
         shift_secondary_mean = .false.
         local_mean_correction = .true.
-      case (CK_MEAN_LEGACY_STANDARDIZED)
+      case (CK_MEAN_GLOBAL)
         shift_secondary_mean = .true.
+        local_mean_correction = .false.
+      case (CK_MEAN_NONE)
+        shift_secondary_mean = .false.
         local_mean_correction = .false.
       case DEFAULT
         call error_handler(4, opt_msg='Invalid CK mean mode in libkriging interpolator')
     end select
   end subroutine configure_ck_mean_mode
+
+!-------------------------------------------------------------------------------------------------!
+
+  subroutine check_ck_means(this, vgm_index, variable_mean)
+    ! CK_MEAN_MODE NONE is only unbiased when all variables share one mean. Warns once when a
+    ! secondary mean is more than one primary standard deviation (from the sill) away.
+    use m_error_handler, only: warning_handler
+    use m_variogram_checks, only: needs_range_check
+    class(t_kriging_interpolator), intent(inout) :: this
+    integer, intent(in)                          :: vgm_index(:,:)
+    real, intent(in)                             :: variable_mean(:)
+    character(16)                                :: primary_text, secondary_text
+    real                                         :: total_sill
+    integer                                      :: d
+
+    if (this%warned_unequal_means .or. .not. allocated(this%vario_names)) return
+    associate(vgm => this%variograms(1:this%nstruct(vgm_index(1,1)), vgm_index(1,1)))
+      if (needs_range_check(vgm)) return    ! Lin and Pow have no sill
+      total_sill = sum(vgm%sill) + sum(vgm%nugget)
+    end associate
+
+    do d = 2, size(variable_mean)
+      if (abs(variable_mean(d) - variable_mean(1)) <= sqrt(total_sill)) cycle
+      write(primary_text, '(g0.4)') variable_mean(1)
+      write(secondary_text, '(g0.4)') variable_mean(d)
+      call warning_handler("CK_MEAN_MODE NONE: "//trim(this%vario_names(vgm_index(d,d)))//" averages "// &
+                           trim(secondary_text)//" but "//trim(this%vario_names(vgm_index(1,1)))// &
+                           " averages "//trim(primary_text)//". NONE uses secondary values as given, so "// &
+                           "they must already be estimates of the primary variable. Convert them first, "// &
+                           "or use another CK_MEAN_MODE.")
+      this%warned_unequal_means = .true.
+    end do
+  end subroutine check_ck_means
+
 !-------------------------------------------------------------------------------------------------!
 
   subroutine interpolate_kriging(this, request, values, opt, result)
@@ -155,6 +194,8 @@ contains
     vgm_index = this%global_vario_idx(zone, request%variable_class_id, request%variable_class_id)
     if (any(vgm_index < 1) .or. any(vgm_index > this%nvario)) &
       call error_handler(4, opt_msg='libkriging OK could not map all auto/cross variograms')
+    if (nvar > 1 .and. this%kriging_mode == KRIGING_MODE_ORDINARY .and. opt%CK_MEAN_MODE == CK_MEAN_NONE) &
+      call this%check_ck_means(vgm_index, request%variable_mean)
 
     variables(1)%max_distance = opt%MAX_PRIMARY_DIST
     do d = 2, nvar

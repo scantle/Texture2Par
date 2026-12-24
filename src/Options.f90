@@ -10,7 +10,8 @@ module m_options
 !-------------------------------------------------------------------------------------------------!
 
   integer, parameter, public :: CK_MEAN_LIBKRIGING = 1
-  integer, parameter, public :: CK_MEAN_LEGACY_STANDARDIZED = 2
+  integer, parameter, public :: CK_MEAN_GLOBAL = 2
+  integer, parameter, public :: CK_MEAN_NONE = 3
 
   type t_options
     ! Required Options:
@@ -31,7 +32,7 @@ module m_options
     character(10)            :: PP_INTERP_METHOD      ! Pilot points: OK, IDW
     character(10)            :: IB_INTERP_METHOD      ! Interbeds: OK, IDW
     character(10)            :: INTERP_ORDER          ! Interpolate to grid: [BEFORE, AFTER] upscaling/aggegating?
-    integer                  :: CK_MEAN_MODE          ! Libkriging local means or legacy global standardization
+    integer                  :: CK_MEAN_MODE          ! Libkriging local means, global means, or none
     character(60)            :: MAIN_OUTPUT           !
     character(500)           :: PROJECT_NAME          ! project name, used as prefix for output file names
     !character(100)           :: OUTPUT_DIR            ! Directory where output gets written
@@ -207,8 +208,10 @@ subroutine read_options(this, reader)
         select case (trim(temp))
           case("LIBKRIGING")
             this%CK_MEAN_MODE = CK_MEAN_LIBKRIGING
-          case("LEGACY_STANDARDIZED")
-            this%CK_MEAN_MODE = CK_MEAN_LEGACY_STANDARDIZED
+          case("GLOBAL", "LEGACY_STANDARDIZED")
+            this%CK_MEAN_MODE = CK_MEAN_GLOBAL
+          case("NONE")
+            this%CK_MEAN_MODE = CK_MEAN_NONE
           case DEFAULT
             call error_handler(1,reader%file,"Invalid CK_MEAN_MODE: " // trim(temp))
         end select
@@ -393,8 +396,10 @@ subroutine write_input_summary(this, ndatafiles)
     select case(this%CK_MEAN_MODE)
       case(CK_MEAN_LIBKRIGING)
         ck_mean_text = 'LIBKRIGING'
-      case(CK_MEAN_LEGACY_STANDARDIZED)
-        ck_mean_text = 'LEGACY_STANDARDIZED'
+      case(CK_MEAN_GLOBAL)
+        ck_mean_text = 'GLOBAL (LEGACY_STANDARDIZED)'
+      case(CK_MEAN_NONE)
+        ck_mean_text = 'NONE'
       case DEFAULT
         ck_mean_text = 'INVALID'
     end select

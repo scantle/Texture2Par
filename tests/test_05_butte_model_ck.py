@@ -1183,7 +1183,7 @@ class TestCokrigingButteCK:
 
         legacy = run_t2p(
             _t2p_ck(method="OK", vgm_p=vgm_p, vgm_s=vgm_s, vgm_x=vgm_x,
-                    ck_mean_mode="LEGACY_STANDARDIZED",
+                    ck_mean_mode="GLOBAL",
                     options_extra="MAX_SECONDARY_DIST 1e10"),
             extra_files=butte_ck_data["files"],
         )
@@ -1194,7 +1194,7 @@ class TestCokrigingButteCK:
         legacy_mode_line = next(
             line for line in legacy.log.splitlines() if "CK Mean Mode:" in line
         )
-        assert legacy_mode_line.rstrip().endswith("LEGACY_STANDARDIZED")
+        assert legacy_mode_line.rstrip().endswith("GLOBAL (LEGACY_STANDARDIZED)")
 
         primary = pd.read_csv(StringIO(butte_ck_data["files"]["pc2d.csv"]))
         secondary = pd.read_csv(StringIO(butte_ck_data["files"]["aem2d.csv"]))
@@ -1231,6 +1231,43 @@ class TestCokrigingButteCK:
             np.clip(legacy_reference, 0.0, 1.0), abs=1e-5
         )
         assert np.max(np.abs(default_actual - legacy_actual)) > 1e-3
+
+    def test_ck_mean_mode_none_uses_secondary_values_as_given(
+        self, run_t2p, butte_ck_data
+    ):
+        # The secondary is converted to estimated Coarse first, as NONE requires,
+        # and given a different mean so that the other modes would change it.
+        nnear = 5
+        vgm_p = "sph 0.0 0.12 5000 5000 0.0 5"
+        vgm_s = "sph 0.0 0.12 5000 5000 0.0 5"
+        vgm_x = "sph 0.0 0.048 5000 5000 0.0"
+        primary = pd.read_csv(StringIO(butte_ck_data["files"]["pc2d.csv"]))
+        secondary = pd.read_csv(StringIO(butte_ck_data["files"]["aem2d.csv"]))
+        log_rho = np.log10(secondary["Rho"])
+        secondary["Rho"] = (
+            primary["Coarse"].mean() + 0.1 + 0.3 * (log_rho - log_rho.mean())
+        )
+        files = {**butte_ck_data["files"], "aem2d.csv": secondary.to_csv(index=False, lineterminator="\n")}
+        result = run_t2p(
+            _t2p_ck(method="OK", vgm_p=vgm_p, vgm_s=vgm_s, vgm_x=vgm_x,
+                    ck_mean_mode="NONE", transform_s="NONE",
+                    options_extra="MAX_SECONDARY_DIST 1e10"),
+            extra_files=files,
+        )
+        assert result.returncode == 0, result.combined
+        output = pd.read_csv(result.workdir / "test_Coarse.csv").head(25)
+
+        args = (
+            primary[["x", "y"]].to_numpy(), secondary[["x", "y"]].to_numpy(),
+            primary["Coarse"].to_numpy(), secondary["Rho"].to_numpy(),
+            output[["X", "Y"]].to_numpy(), vgm_p, vgm_s, vgm_x, nnear,
+        )
+        reference = np.clip(ck_nearest_reference(*args), 0.0, 1.0)
+        local_mean = np.clip(
+            ck_nearest_reference(*args, local_mean_correction=True), 0.0, 1.0
+        )
+        assert output["Layer1"].to_numpy() == pytest.approx(reference, abs=1e-5)
+        assert np.max(np.abs(reference - local_mean)) > 1e-3
 
     def test_libkriging_ck_respects_max_secondary_distance(
         self, run_t2p, butte_ck_data
