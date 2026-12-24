@@ -62,6 +62,7 @@ src/Libraries/*/Debug/**
 *.vsidx
 
 Example*
+!/examples/
 x64/*
 training*
 *.pyc
