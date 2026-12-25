@@ -161,6 +161,10 @@ module m_datasets
       if (ncol>0) then
         row = int((igrid-1)/ncol) + 1
         col = igrid - (row-1)*ncol
+        if (igrid < 0) then   ! NODATA, location in model not looked up
+          row = igrid
+          col = igrid
+        end if
         if (present(rownames)) then
           if (write_variance) then
             write(unit,fmt) trim(rownames(inode)), row, col, coords(1:ndim,inode), (layerdata(k)%values(classid,inode),  k=kstart,nlayers,kintrvl), (layerdata(k)%variance(classid,inode), k=kstart,nlayers,kintrvl)

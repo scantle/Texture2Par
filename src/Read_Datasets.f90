@@ -278,6 +278,8 @@ module m_read_datasets
           fmodel_z = local_elevs(0)
           if (t2p%opt%USE_MODEL_GSE) intv_top = fmodel_z
           prev_idx = idx
+        else if (idx - idx_offset /= prev_idx) then
+          call error_handler(1,file,"Well "//trim(name)//" must start at interval 1 - Check line "//adjustl(trim(tmp)))
         else if (iint <= prev_iint) then
           call error_handler(1,file,"Well intervals must be sequential - Check Well "//trim(name)//" on line "//adjustl(trim(tmp)))
         end if  ! End of new log handling
@@ -377,6 +379,7 @@ module m_read_datasets
     character(20)                 :: tmp
     integer                       :: i, j, k, l, nlines, npoints, nsets, ncats, eof, idx_offset, ios, hsu_id
     integer                       :: idx, iint, ipoint, prev_idx, prev_iint, fmodel_loc, didx, resized_intervals
+    integer                       :: nread, last_idx
     integer                       :: all_count
     integer,allocatable           :: cids(:), lw(:), rw(:)
     real                          :: x, y, z, depth0, depth, re_depth, thick, fmodel_z, intv_top, intv_bot
@@ -435,6 +438,7 @@ module m_read_datasets
       all_thick = 0
       prev_idx = 0
       prev_iint = 0
+      fmodel_loc = int(NODATA)   ! Only looked up if needed (USE_MODEL_GSE or subsidence)
       npoints = 0    ! in 3D, npoints =/ nwells. Instead, its the total number of intervals.
       ! interbeds (allocated only when subsidence is on)
       if (t2p%opt%SUBSIDENCE_ON) then
@@ -451,15 +455,28 @@ module m_read_datasets
       end if
 
       ! Pre-read to get npoints, given opt%MAX_LOG_LENGTH. Logs are to be split evenly into length/MAX_LOG_LENGTH
+      ! Only counts: bad lines are skipped here and reported by the detailed read below. Lines must be
+      ! split the same way in both, so that npoints is right for every line before the bad one.
+      nread = 0
+      idx_offset = 0
+      last_idx = 0
       do
-        read(reader%unit, *, iostat=reader%ioerr, iomsg=iomsg) name, idx, iint, x, y, z, depth0, depth
+        read(reader%unit, "(A)", iostat=reader%ioerr, iomsg=iomsg) line
         if (reader%ioerr /= 0) exit   ! done
-        nlines = nlines + 1
+        nread = nread + 1
+        call multisplit(ios, 8, lw, rw, line)
+        if (ios < 0) cycle            ! blank, only counted if there is data after it
+        nlines = nread
+        if (ios /= 0) cycle
+        idx = span2int(line, lw(2), rw(2), ios)
         if (nlines==1) idx_offset = idx - 1
+        last_idx = max(last_idx, idx)
+        depth0 = span2real(line, lw(7), rw(7), ios); if (ios /= 0) cycle
+        depth  = span2real(line, lw(8), rw(8), ios); if (ios /= 0) cycle
         ! How many points will this interval become?
-        npoints = npoints + ceiling((depth - depth0) / t2p%opt%MAX_LOG_LENGTH(i))
-        ! write(*,*) nlines, npoints
+        npoints = npoints + max(0, ceiling((depth - depth0) / t2p%opt%MAX_LOG_LENGTH(i)))
       end do
+      if (nlines == 0) call error_handler(1,file,"No data found in dataset file")
 
       ! Initialize, setup
       grid => create_grid_object(3, npoints)
@@ -470,7 +487,7 @@ module m_read_datasets
       ! Interbeds are still by layer
       if (t2p%opt%SUBSIDENCE_ON.and.didx==1) then
         ! Convert npoints back to it's 2D meaning...
-        npoints = idx - idx_offset
+        npoints = last_idx - idx_offset
         interbed_grid => create_grid_object(2, npoints)
         do k=1, t2p%fmodel%nlayers
           call t2p%interbed_count(k)%initialize(npoints, 1)
@@ -561,6 +578,8 @@ module m_read_datasets
             if (j>1) call reset_interbeds(prev_idx, kbed_open, kbed_run, t2p%interbed_thick)
           end if
           prev_idx = idx
+        else if (idx - idx_offset /= prev_idx) then
+          call error_handler(1,file,"Well "//trim(name)//" must start at interval 1 - Check line "//adjustl(trim(tmp)))
         else if (iint <= prev_iint) then
           call error_handler(1,file,"Well intervals must be sequential - Check Well "//trim(name)//" on line "//adjustl(trim(tmp)))
         end if  ! End new well if

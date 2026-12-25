@@ -184,10 +184,10 @@ subroutine read_options(this, reader)
           case("3","3D")
             this%INTERP_DIM = 3
           case DEFAULT
-            call error_handler(1,reader%file,"Invalid INTERP_DIM: " // trim(id))
+            call error_handler(1,reader%file,"Invalid INTERP_DIM: " // trim(temp))
         end select
       case("SGSIM")
-        this%NSIM              = 1
+        if (flag_on()) this%NSIM = 1
       case("SEED")
         this%SEED              = item2int(strings, 2)
       case("NTHREADS")
@@ -202,7 +202,11 @@ subroutine read_options(this, reader)
       case("IB_INTERP_METHOD")
         call item2char(strings, 2, this%IB_INTERP_METHOD,toupper=.true.)
       case("INTERP_ORDER")
-        call item2char(strings, 2, this%INTERP_ORDER,toupper=.true.)
+        temp = ''
+        if (length > 1) call item2char(strings, 2, temp,toupper=.true.)
+        if (temp /= "BEFORE" .and. temp /= "AFTER") &
+          call error_handler(1,reader%file,"INTERP_ORDER must be BEFORE or AFTER, found: " // trim(temp))
+        this%INTERP_ORDER = temp
       case("CK_MEAN_MODE")
         call item2char(strings, 2, temp,toupper=.true.)
         select case (trim(temp))
@@ -241,88 +245,72 @@ subroutine read_options(this, reader)
             this%MAX_LOG_LENGTH(i)  = item2real(strings, 1+i)
           end do
         end if
+        if (any(this%MAX_LOG_LENGTH <= 0.0)) &
+          call error_handler(1,reader%file,"MAX_LOG_LENGTH must be greater than 0")
       case("MIN_IB_COUNT")
         this%MIN_IB_COUNT         = item2real(strings, 2)
       case("MIN_IB_THICK")
         this%MIN_IB_THICK         = item2real(strings, 2)
       case("SILENT_MODE")
-        this%SILENT_MODE          = .true.
+        this%SILENT_MODE          = flag_on()
       case("DEBUG_MODE")
-        this%DEBUG_MODE           = .true.
+        this%DEBUG_MODE           = flag_on()
       case("ONLY_TEXTURE")
-        this%ONLY_TEXTURE         = .true.
+        this%ONLY_TEXTURE         = flag_on()
       case("READ_GRID")
-        this%READ_GRID            = .true.
+        this%READ_GRID            = flag_on()
       case("WRITE_MATRIX")
-        this%WRITE_MATRIX         = .true.
+        this%WRITE_MATRIX         = flag_on()
       case("WRITE_VARIANCE")
-        this%WRITE_VARIANCE       = .true.
+        this%WRITE_VARIANCE       = flag_on()
       case("WRITE_PP_WEIGHTS")
         this%WRITE_PP_WEIGHTS     = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%PP_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%PP_WEIGHTS_TEXT = .true.
       case("WRITE_GRID_WEIGHTS")
         this%WRITE_GRID_WEIGHTS   = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%GRID_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%GRID_WEIGHTS_TEXT = .true.
       case("WRITE_IB_WEIGHTS")
         this%WRITE_IB_WEIGHTS     = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%IB_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%IB_WEIGHTS_TEXT = .true.
       case("READ_PP_WEIGHTS")
         this%READ_PP_WEIGHTS      = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%PP_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%PP_WEIGHTS_TEXT = .true.
       case("READ_GRID_WEIGHTS")
         this%READ_GRID_WEIGHTS    = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%GRID_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%GRID_WEIGHTS_TEXT = .true.
       case("READ_IB_WEIGHTS")
         this%READ_IB_WEIGHTS      = .true.
-        if (length>1) then
-          call item2char(strings, 2, temp,toupper=.true.)
-          if (trim(temp)=="TEXT") this%IB_WEIGHTS_TEXT = .true.
-        end if
+        if (has_text_keyword()) this%IB_WEIGHTS_TEXT = .true.
       case("WRITE_NONE")
-        this%WRITE_NONE           = .true.
+        this%WRITE_NONE           = flag_on()
       case("WRITE_NODE_FILES","WRITE_CELL_FILES")
-        this%WRITE_NODE_FILES     = .true.
+        this%WRITE_NODE_FILES     = flag_on()
       case("WRITE_DATASET_FILES")
-        this%WRITE_DATASET_FILES  = .true.
+        this%WRITE_DATASET_FILES  = flag_on()
       case("WRITE_ELEVATION_FILE")
-        this%WRITE_ELEVATION_FILE  = .true.
+        this%WRITE_ELEVATION_FILE  = flag_on()
       case("WRITE_DATA_ELEV_FILE", "WRITE_DATA_ELEVATION_FILE")
-        this%WRITE_DATA_ELEV_FILE = .true.
+        this%WRITE_DATA_ELEV_FILE = flag_on()
       case("OUTPUT_GRID")
-        this%OUTPUT_GRID          = .true.
+        this%OUTPUT_GRID          = flag_on()
       case("OUTPUT_ARRAY")
-        this%OUTPUT_ARRAY         = .true.
+        this%OUTPUT_ARRAY         = flag_on()
       case("LOG_KRIGE_K")
-        this%LOG_KRIGE_K          = .true.
+        this%LOG_KRIGE_K          = flag_on()
       case("INFER_LAST_CLASS")
-        this%INFER_LAST_CLASS     = .true.
+        this%INFER_LAST_CLASS     = flag_on()
       case("CORRECT_WEIGHTS")
-        this%CORRECT_WEIGHTS      = .true.
+        this%CORRECT_WEIGHTS      = flag_on()
       case("USE_MODEL_GSE")
-        this%USE_MODEL_GSE        = .true.
+        this%USE_MODEL_GSE        = flag_on()
       case("PREDICT_INACTIVE")
-        this%PREDICT_INACTIVE     = .true.
+        this%PREDICT_INACTIVE     = flag_on()
       case("ANISOTROPIC_SEARCH")
-        this%ANISOTROPIC_SEARCH   = .true.
+        this%ANISOTROPIC_SEARCH   = flag_on()
       case("NO_TEX_BOUNDS")
-        this%NO_TEX_BOUNDS  = .true.
+        this%NO_TEX_BOUNDS  = flag_on()
       case("KVME","USE_KVME")
-        this%KVME = .true.
+        this%KVME = flag_on()
       case DEFAULT
         call error_handler(1,reader%file,"Unknown Option Name: " // trim(id))
     end select
@@ -330,6 +318,26 @@ subroutine read_options(this, reader)
   if (this%MAIN_OUTPUT=="") this%MAIN_OUTPUT = trim(this%PROJECT_NAME)//"_log.txt"
   call random_seed_initialize(this%SEED)
   ! Handle EOF
+
+contains
+
+  logical function flag_on()
+    ! On/off options are turned on by being listed, so a value (e.g. FALSE) would be misread
+    if (length > 1) then
+      call item2char(strings, 2, temp)
+      call error_handler(1,reader%file,trim(id)//" does not take a value, found: "//trim(temp)// &
+                         ". Remove the value to turn it on, or the whole line to turn it off")
+    end if
+    flag_on = .true.
+  end function flag_on
+
+  logical function has_text_keyword()
+    ! Weight file options can be followed by TEXT, otherwise the file is binary
+    has_text_keyword = (length > 1)
+    if (.not. has_text_keyword) return
+    call item2char(strings, 2, temp,toupper=.true.)
+    if (temp /= "TEXT") call error_handler(1,reader%file,trim(id)//" can only be followed by TEXT, found: "//trim(temp))
+  end function has_text_keyword
 
 end subroutine read_options
 

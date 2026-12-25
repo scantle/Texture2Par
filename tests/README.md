@@ -99,9 +99,9 @@ one record per invocation.
 
 | Class | What it checks |
 |---|---|
-| `TestOptionsBlock` | MAX_VSTRUCT mandatory; boolean flags; INTERP_DIM; NO_DATA_VALUE; PROJECT_NAME; SEED |
+| `TestOptionsBlock` | MAX_VSTRUCT mandatory; boolean flags; INTERP_DIM; NO_DATA_VALUE; PROJECT_NAME; SEED; rejection of bad option values |
 | `TestClassesBlock` | single class + INFER; underscore/hyphen names; rejection of invalid characters |
-| `TestDatasetBlock` | missing file detection; all 7 TRANSFORM keywords; -999 no-data rows |
+| `TestDatasetBlock` | missing file detection; all 7 TRANSFORM keywords; -999 no-data rows; bad rows and blank lines reported by line number (2D and 3D) |
 | `TestFlowModelBlock` | GRID type acceptance; unknown TYPE rejection; missing GRID_FILE |
 | `TestGrdFile` | constant TOP/BOT; DZ instead of BOT; USE_UNIFORM_IBOUND; missing NX |
 | `TestVariogramsBlock` | all 5 variogram types; PilotPoints must be last; missing PP variogram; composite structures |

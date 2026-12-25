@@ -320,6 +320,22 @@ class TestDatasetFiles:
         assert int(rows[1]["Well"]) == 2
         assert int(rows[1]["Column"]) == 0
 
+    @pytest.mark.parametrize("use_gse", [False, True])
+    def test_3d_row_column_nodata_unless_looked_up(self, run_t2p, use_gse):
+        """3D only finds the cell of each well when something needs it."""
+        old = "1 Sph 0.05 0.038 1.5E4 1.5E4 0.0 16"
+        t2p = _base_t2p(extra_options="INTERP_DIM 3" + ("\n          USE_MODEL_GSE" if use_gse else ""))
+        assert t2p.count(old) == 1
+        r = run_t2p(t2p.replace(old, "1 Sph 0.05 0.20 15000 15000 100 0 0 0 16"), extra_files=FILES)
+        assert r.returncode == 0, r.combined
+        rows = _csv_rows(r.output_file("test_COARSE_logxyz.csv"))
+        assert rows
+        cells = {(int(row["Row"]), int(row["Column"])) for row in rows}
+        if use_gse:
+            assert all(1 <= n <= 5 for cell in cells for n in cell), cells
+        else:
+            assert cells == {(-999, -999)}
+
 
 # ---------------------------------------------------------------------------
 # 4. Elevation file

@@ -777,13 +777,15 @@ end subroutine
   function get_data_len(this,rewind_to_last_line) result(data_len)
     implicit none
     class(t_file_reader), intent(in) :: this
-    integer                         :: data_len, eof, ierr
+    integer                         :: data_len, eof, ierr, nblank
     logical                         :: is_blank
     logical, optional               :: rewind_to_last_line
 
     data_len = 0
+    nblank = 0
 
-    ! Loop through and count non-comment lines
+    ! Count lines through the last one with data. Blank lines before it are counted, so the
+    ! detailed read finds them and reports the line, instead of the data after them being dropped
     call this%read_to_next_line(eof)
     do while (eof == 0)
       !call this%read_to_next_line(eof)  ! Inconsistent with how data files are usually read
@@ -791,17 +793,16 @@ end subroutine
       if (IS_IOSTAT_END(ierr)) then
         eof = 1
       else if (.not. is_blank) then
-        ! not blank
-        data_len = data_len + 1
+        data_len = data_len + nblank + 1
+        nblank = 0
       else
-        ! blank - easiest implementation is to stop here
-        exit
+        nblank = nblank + 1
       end if
     end do
 
     if (present(rewind_to_last_line)) then
       if (rewind_to_last_line) then
-        call this%back(2)
+        call this%back(2 + nblank)
       end if
     end if
 

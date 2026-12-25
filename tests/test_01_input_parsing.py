@@ -60,6 +60,16 @@ def _simple_t2p(options_extra="", classes="Coarse\n  Fine",
         """
 
 
+def _dim_t2p(dim: str) -> str:
+    """The simple input as 2D or 3D (3D has intervals split by MAX_LOG_LENGTH)."""
+    if dim == "2D":
+        return _simple_t2p()
+    old = "1 Sph 0.05 0.038 1.5E4 1.5E4 0.0 16"
+    text = _simple_t2p(options_extra="INTERP_DIM 3\n          MAX_LOG_LENGTH 2.0")
+    assert text.count(old) == 1
+    return text.replace(old, "1 Sph 0.05 0.20 15000 15000 100 0 0 0 16")
+
+
 def _zoned_t2p() -> str:
     return """\
         BEGIN OPTIONS
@@ -402,6 +412,40 @@ END VARIOGRAMS
         assert r.returncode != 0
         assert "Invalid CK_MEAN_MODE: UNKNOWN" in r.combined
 
+    @pytest.mark.parametrize(("option", "expected"), [
+        ("INTERP_DIM 4", "Invalid INTERP_DIM: 4"),
+        ("INTERP_ORDER BEFOR", "INTERP_ORDER must be BEFORE or AFTER, found: BEFOR"),
+        ("INTERP_ORDER", "INTERP_ORDER must be BEFORE or AFTER"),
+        ("WRITE_VARIANCE FALSE", "WRITE_VARIANCE does not take a value, found: FALSE. "
+         "Remove the value to turn it on, or the whole line to turn it off"),
+        ("CORRECT_WEIGHTS FALSE", "CORRECT_WEIGHTS does not take a value"),
+        ("SGSIM 10", "SGSIM does not take a value"),
+        ("WRITE_PP_WEIGHTS TXT", "WRITE_PP_WEIGHTS can only be followed by TEXT, found: TXT"),
+        ("READ_GRID_WEIGHTS BINARY", "READ_GRID_WEIGHTS can only be followed by TEXT, found: BINARY"),
+        ("MAX_LOG_LENGTH 0", "MAX_LOG_LENGTH must be greater than 0"),
+        ("MAX_LOG_LENGTH 5 -1", "MAX_LOG_LENGTH must be greater than 0"),
+    ])
+    def test_bad_option_values_error(self, run_t2p, minimal_dataset, minimal_grd,
+                                     option, expected):
+        r = run_t2p(_simple_t2p(options_extra=option),
+                    extra_files={"dataset.csv": minimal_dataset,
+                                 "grid.grd": minimal_grd})
+        assert r.returncode != 0
+        assert expected in r.combined, r.combined
+
+    @pytest.mark.parametrize("option", [
+        "INTERP_ORDER before",
+        "WRITE_VARIANCE # FALSE",
+        "WRITE_PP_WEIGHTS",
+        "WRITE_PP_WEIGHTS text",
+    ])
+    def test_good_option_values_run(self, run_t2p, minimal_dataset, minimal_grd, option):
+        r = run_t2p(_simple_t2p(options_extra=option),
+                    extra_files={"dataset.csv": minimal_dataset,
+                                 "grid.grd": minimal_grd})
+        assert r.returncode == 0, r.combined
+        assert "Normal Termination" in r.combined
+
 
 # ---------------------------------------------------------------------------
 # 2. CLASSES block
@@ -507,6 +551,51 @@ class TestDatasetBlock:
                     extra_files={"dataset.csv": dataset_with_nodata,
                                  "grid.grd": minimal_grd})
         assert r.returncode == 0, r.combined
+
+    @pytest.mark.parametrize("dim", ["2D", "3D"])
+    @pytest.mark.parametrize(("old", "new", "expected"), [
+        # Unreadable values, on the first and on a later row
+        ("W1,1,1,5000.0,4000.0,100.0,0.0,", "W1,1,1,5000.0,4000.0,100.0,n/a,", "line 2"),
+        ("W2,2,2,5100.0,4000.0,100.0,5.0,", "W2,2,2,5100.0,4000.0,100.0,n/a,", "line 5"),
+        ("W2,2,2,5100.0", "W2,n/a,2,5100.0", "line 5"),
+        ("W2,2,2,5100.0,4000.0,100.0,5.0,10.0,0.4,0.6", "W2,2,2", "line 5"),
+        # Bottom depth above the top depth
+        ("W2,2,2,5100.0,4000.0,100.0,5.0,10.0", "W2,2,2,5100.0,4000.0,100.0,5.0,1.0", "line 5"),
+        # Blank line with data after it
+        ("W3,3,1,", "\nW3,3,1,", "line 6"),
+        # A well has to start at interval 1, or it is merged with the one before it
+        ("W1,1,1,", "W1,1,2,", "must start at interval 1 - Check line 2"),
+        ("W2,2,1,", "W2,2,3,", "must start at interval 1 - Check line 4"),
+    ])
+    def test_bad_rows_report_line(self, run_t2p, minimal_dataset, minimal_grd,
+                                  dim, old, new, expected):
+        assert minimal_dataset.count(old) == 1
+        r = run_t2p(_dim_t2p(dim),
+                    extra_files={"dataset.csv": minimal_dataset.replace(old, new),
+                                 "grid.grd": minimal_grd})
+        assert r.returncode != 0
+        assert "Invalid Input" in r.combined, r.combined
+        assert expected in r.combined, r.combined
+
+    def test_3d_header_only_errors(self, run_t2p, minimal_dataset, minimal_grd):
+        r = run_t2p(_dim_t2p("3D"),
+                    extra_files={"dataset.csv": minimal_dataset.splitlines()[0] + "\n",
+                                 "grid.grd": minimal_grd})
+        assert r.returncode != 0
+        assert "No data found in dataset file" in r.combined, r.combined
+
+    @pytest.mark.parametrize("dim", ["2D", "3D"])
+    @pytest.mark.parametrize("ending", ["", "\n", "\n\n   \n\n"])
+    def test_file_endings_do_not_change_results(self, run_t2p, minimal_dataset,
+                                                minimal_grd, dim, ending):
+        """Blank lines after the data, or no final newline, are not an error."""
+        results = []
+        for text in (minimal_dataset, minimal_dataset.rstrip("\n") + ending):
+            r = run_t2p(_dim_t2p(dim),
+                        extra_files={"dataset.csv": text, "grid.grd": minimal_grd})
+            assert r.returncode == 0, r.combined
+            results.append(r.output_file("test_COARSE.csv").read_text())
+        assert results[0] == results[1]
 
 
 # ---------------------------------------------------------------------------
