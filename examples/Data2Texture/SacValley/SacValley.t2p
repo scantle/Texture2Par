@@ -18,7 +18,7 @@ END OPTIONS
 
 BEGIN FLOW_MODEL
   TYPE MODFLOW
-  NAM_FILE      grid_mf/mf.nam
+  NAM_FILE      grid_mf/mf_t2p.nam
   TEMPLATE_FILE grid_mf/mf.lpf1
   XOFFSET       530500
   YOFFSET       4195005.952
